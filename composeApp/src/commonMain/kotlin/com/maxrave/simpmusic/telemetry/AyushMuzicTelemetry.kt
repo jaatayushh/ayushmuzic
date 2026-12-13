@@ -15,6 +15,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -217,7 +218,7 @@ object AyushMuzicTelemetry {
             runCatching {
                 val profileName = getProfileName()
                 val platform = getPlatformName()
-                val errMsg = throwable.localizedMessage ?: throwable.message ?: "Unknown error"
+                val errMsg = throwable.message ?: "Unknown error"
                 val stack = throwable.stackTraceToString()
 
                 val json = buildJsonObject {
