@@ -54,6 +54,7 @@ import com.kmpalette.rememberDominantColorState
 import com.kyant.backdrop.highlight.Highlight
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.saveImageToDevice
 import com.maxrave.simpmusic.expect.shareImage
@@ -84,7 +85,9 @@ import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTopAlbumsCard
 import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTopArtistsCard
 import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTopTracksCard
 import com.maxrave.simpmusic.ui.screen.home.wrapped.cards.WrappedTypeCard
+import com.maxrave.simpmusic.ui.theme.LocalTextScale
 import com.maxrave.simpmusic.ui.theme.seed
+import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.WrappedCard
 import com.maxrave.simpmusic.viewModel.WrappedUiState
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
@@ -205,19 +208,23 @@ private fun WrappedTheme(
         animationSpec = tween(durationMillis = 800),
         label = "wrappedSeed",
     )
-    MaterialExpressiveTheme(
-        colorScheme =
-            rememberDynamicColorScheme(
-                seedColor = animatedSeed,
-                isDark = true,
-                isAmoled = false,
-                style = PaletteStyle.Vibrant,
-            ),
-        // Typography is deliberately not passed: MaterialExpressiveTheme inherits the ambient one,
-        // which is the ForceDarkContent typography the nav graph wraps this destination in. That is
-        // what makes titles land white over muted body copy without a card asking for a colour.
-        content = content,
-    )
+    // Its cards are shared as pictures, so the reel ignores the Text size setting.
+    CompositionLocalProvider(LocalTextScale provides 1f) {
+        MaterialExpressiveTheme(
+            colorScheme =
+                rememberDynamicColorScheme(
+                    seedColor = animatedSeed,
+                    isDark = true,
+                    isAmoled = false,
+                    style = PaletteStyle.Vibrant,
+                ),
+            // The ambient typography — the ForceDarkContent one the nav graph wraps this destination in —
+            // at the default size. That is what makes titles land white over muted body copy without a
+            // card asking for a colour.
+            typography = typo(),
+            content = content,
+        )
+    }
 }
 
 /**
@@ -239,6 +246,8 @@ private fun WrappedReel(
 
     val page = pagerState.currentPage
     val isShareCard = cards[page] == WrappedCard.SHARE
+    // Installs per card (count_unique(user.id)) form a funnel of how far into the reel people got.
+    LaunchedEffect(page) { Telemetry.event("wrapped_card", "card" to cards[page].name.lowercase()) }
 
     // How far through the current card's hold we are, 0..1. Held as a float state and read only
     // inside the segment's progress lambda, so sixty writes a second repaint three pixels of bar
@@ -649,12 +658,14 @@ private fun rememberWrappedShare(
     return remember(savePermission, fileName, chooserTitle, shareFailedMessage) {
         WrappedShareActions(
             onSave = {
+                Telemetry.event("feature", "name" to "wrapped_save")
                 onBusy(true)
                 // The save itself lives in the permission callback, which always fires exactly
                 // once, so busy is cleared on every path out of it.
                 savePermission.requestIfNeeded()
             },
             onShare = {
+                Telemetry.event("feature", "name" to "wrapped_share")
                 onBusy(true)
                 scope.launch {
                     val bytes = captureController.captureAsync().await().toPngByteArray()

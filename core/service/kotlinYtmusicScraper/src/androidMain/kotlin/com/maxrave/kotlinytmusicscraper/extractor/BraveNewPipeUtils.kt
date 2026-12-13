@@ -15,7 +15,7 @@ internal fun List<Pair<Int, String>>.hasRequiredItags(): Boolean {
     val itags = this.mapTo(HashSet()) { it.first }
     val hasAudio = ITAG.AUDIO.any { it in itags }
     val hasVideo = ITAG.VIDEO.any { it in itags }
-    return hasAudio && hasVideo
+    return hasAudio || hasVideo
 }
 
 private val streamHealthCheckClient: OkHttpClient by lazy {
@@ -31,13 +31,14 @@ private val streamHealthCheckClient: OkHttpClient by lazy {
  */
 internal fun List<Pair<Int, String>>.headCheckRandomStream(): Boolean {
     val required = ITAG.AUDIO + ITAG.VIDEO
-    val candidate = this.filter { it.first in required }.randomOrNull() ?: return false
+    val candidate = this.filter { it.first in required }.randomOrNull() ?: this.randomOrNull() ?: return false
     return runCatching {
         val request =
             okhttp3.Request
                 .Builder()
-                .head()
                 .url(candidate.second)
+                .header("Range", "bytes=0-1024")
+                .header("User-Agent", YouTubeClient.USER_AGENT_WEB)
                 .build()
         streamHealthCheckClient.newCall(request).execute().use { response ->
             response.code in 200..299

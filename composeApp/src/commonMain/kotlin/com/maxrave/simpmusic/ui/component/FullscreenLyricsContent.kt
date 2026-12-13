@@ -3,7 +3,6 @@ package com.maxrave.simpmusic.ui.component
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,13 +11,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,7 +44,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -94,7 +89,7 @@ import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.lengthLabel
 import com.maxrave.simpmusic.extension.getScreenSizeInfo
-import com.maxrave.simpmusic.extension.hsvToColor
+import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.lyrics.ShareLyricsSheet
 import com.maxrave.simpmusic.ui.component.lyrics.toShareLyricsLines
@@ -111,8 +106,10 @@ import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.screen.player.content.AppleMusicArtworkBackdrop
 import com.maxrave.simpmusic.ui.screen.player.content.AppleMusicMainTitleRow
+import com.maxrave.simpmusic.ui.screen.player.content.CrossfadeLabel
 import com.maxrave.simpmusic.ui.screen.player.content.ExpressivePlaybackControls
 import com.maxrave.simpmusic.ui.screen.player.content.ExpressiveTrackInfoRow
+import com.maxrave.simpmusic.ui.screen.player.content.HandoverHalo
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingExpressiveTheme
@@ -131,7 +128,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.crossfading
 import simpmusic.composeapp.generated.resources.share_lyrics
 import simpmusic.composeapp.generated.resources.unavailable
 import kotlin.math.PI
@@ -185,6 +181,7 @@ fun FullscreenLyricsContent(
     // is the line the listener is actually hearing.
     val fullscreenLyricsOffsetMs by sharedViewModel.getLyricsOffsetMs().collectAsStateWithLifecycle(0)
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
+    val animatedBackground = rememberAnimatedLyricsBackground()
 
     val coroutineScope = rememberCoroutineScope()
     val localDensity = LocalDensity.current
@@ -202,6 +199,8 @@ fun FullscreenLyricsContent(
     var showNowPlayingSheet by rememberSaveable {
         mutableStateOf(false)
     }
+    // The song Find other lyrics was opened for, as its id, title and artist; see NowPlayingScreen.
+    var findLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     // Reset auto-hide timer when controls are shown
     LaunchedEffect(key1 = showControlButtons) {
@@ -291,31 +290,22 @@ fun FullscreenLyricsContent(
                 )
             }
         } else {
-            // Crossfade: RGB rainbow color cycling when transitioning between tracks
-            val infiniteTransition = rememberInfiniteTransition(label = "crossfadeRainbow")
-            val rainbowHue by infiniteTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec =
-                    infiniteRepeatable(
-                        animation = tween(1000, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart,
-                    ),
-                label = "rainbowHue",
-            )
-            val rainbowColor = hsvToColor(rainbowHue, 1f, 1f)
-            val sliderTrackColor by animateColorAsState(
-                targetValue = if (timelineState.isCrossfading) rainbowColor else Color.White,
-                animationSpec = tween(300),
-                label = "sliderCrossfadeColor",
-            )
             Box(modifier = Modifier.fillMaxSize()) {
-                // Animated gradient background. The glass source whenever glass is on: the Desktop
-                // chrome draws from it, and so does the lyrics timing button on both platforms.
-                AnimatedLyricsGradientBackground(
-                    color = color,
-                    modifier = if (LocalLiquidGlassEnabled.current) Modifier.layerBackdrop(backdrop) else Modifier,
-                )
+                // Animated gradient background, or the artwork one when that setting is on. The glass
+                // source whenever glass is on: the Desktop chrome draws from it, and so does the lyrics
+                // timing button on both platforms.
+                val backgroundModifier = if (LocalLiquidGlassEnabled.current) Modifier.layerBackdrop(backdrop) else Modifier
+                if (animatedBackground) {
+                    LyricsFlowBackground(
+                        artwork = screenDataState.bitmap,
+                        videoId = state.videoId,
+                        positionMs = timelineState.current,
+                        playing = controllerState.isPlaying,
+                        modifier = backgroundModifier,
+                    )
+                } else {
+                    AnimatedLyricsGradientBackground(color = color, modifier = backgroundModifier)
+                }
 
                 // ── Foreground content column ─────────────────────────────────────
                 Column(
@@ -381,7 +371,7 @@ fun FullscreenLyricsContent(
                                 maxLines = 1,
                                 modifier =
                                     Modifier
-                                        .basicMarquee(
+                                        .titleMarquee(
                                             iterations = Int.MAX_VALUE,
                                             animationMode = MarqueeAnimationMode.Immediately,
                                         ).focusable(),
@@ -427,7 +417,7 @@ fun FullscreenLyricsContent(
                                     maxLines = 1,
                                     modifier =
                                         Modifier
-                                            .basicMarquee(
+                                            .titleMarquee(
                                                 iterations = Int.MAX_VALUE,
                                                 animationMode = MarqueeAnimationMode.Immediately,
                                             ).focusable(),
@@ -559,12 +549,13 @@ fun FullscreenLyricsContent(
                                     }
                                 }
                                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                    Slider(
+                                    ValueSlider(
                                         // Fraction, not 0..100 — see the note in NowPlayingScreen:
                                         // material3 alpha25 drops valueRange on its binary-compatibility
                                         // overload.
-                                        value = sliderValue / 100f,
+                                        value = state.sliderHandover.shown(sliderValue / 100f),
                                         onValueChange = {
+                                            state.sliderHandover.stop()
                                             sharedViewModel.onUIEvent(
                                                 UIEvent.UpdateProgress(it * 100f),
                                             )
@@ -577,22 +568,25 @@ fun FullscreenLyricsContent(
                                                     Alignment.TopCenter,
                                                 ),
                                         track = { sliderState ->
-                                            SliderDefaults.Track(
-                                                modifier =
-                                                    Modifier
-                                                        .height(5.dp),
-                                                enabled = true,
-                                                sliderState = sliderState,
-                                                colors =
-                                                    SliderDefaults.colors().copy(
-                                                        thumbColor = sliderTrackColor,
-                                                        activeTrackColor = sliderTrackColor,
-                                                        inactiveTrackColor = Color.Transparent,
-                                                    ),
-                                                thumbTrackGapSize = 0.dp,
-                                                drawTick = { _, _ -> },
-                                                drawStopIndicator = null,
-                                            )
+                                            Box(contentAlignment = Alignment.CenterStart) {
+                                                HandoverHalo(state.sliderHandover, fraction = sliderValue / 100f, height = 5.dp, light = state.crossfadeLight)
+                                                SliderDefaults.Track(
+                                                    modifier =
+                                                        Modifier
+                                                            .height(5.dp),
+                                                    enabled = true,
+                                                    sliderState = sliderState,
+                                                    colors =
+                                                        SliderDefaults.colors().copy(
+                                                            thumbColor = Color.White,
+                                                            activeTrackColor = Color.White,
+                                                            inactiveTrackColor = Color.Transparent,
+                                                        ),
+                                                    thumbTrackGapSize = 0.dp,
+                                                    drawTick = { _, _ -> },
+                                                    drawStopIndicator = null,
+                                                )
+                                            }
                                         },
                                         thumb = {
                                             SliderDefaults.Thumb(
@@ -634,18 +628,13 @@ fun FullscreenLyricsContent(
                                             modifier = Modifier.weight(1f),
                                             textAlign = TextAlign.Left,
                                         )
-                                        AnimatedVisibility(
-                                            enter = fadeIn(),
-                                            exit = fadeOut(),
-                                            visible = timelineState.isCrossfading,
-                                        ) {
-                                            Text(
-                                                text = stringResource(Res.string.crossfading),
-                                                style = typo().bodyMedium,
-                                                modifier = Modifier.weight(1f),
-                                                textAlign = TextAlign.Center,
-                                            )
-                                        }
+                                        CrossfadeLabel(
+                                            crossfading = timelineState.isCrossfading,
+                                            outgoingCover = state.outgoingCover,
+                                            incomingCover = state.incomingCover,
+                                            style = typo().bodyMedium,
+                                            light = state.crossfadeLight,
+                                        )
                                         Text(
                                             text = timelineState.lengthLabel(),
                                             style = typo().bodyMedium,
@@ -784,7 +773,22 @@ fun FullscreenLyricsContent(
             },
             song = null,
             setSleepTimerEnable = true,
-            changeMainLyricsProviderEnable = true,
+            changeLyricsSourcesEnable = true,
+            onFindLyrics = {
+                sharedViewModel.nowPlayingState.value?.songEntity?.let { song ->
+                    findLyricsFor = arrayListOf(song.videoId, song.title, song.artistName?.firstOrNull().orEmpty())
+                }
+            },
+            onDeleteLyrics = screenDataState.lyricsData?.let { shown -> { sharedViewModel.deleteLyrics(shown) } },
+        )
+    }
+    findLyricsFor?.let { (videoId, title, artist) ->
+        FindLyricsSheet(
+            videoId = videoId,
+            songTitle = title,
+            artist = artist,
+            sharedViewModel = sharedViewModel,
+            onDismiss = { findLyricsFor = null },
         )
     }
 
@@ -826,10 +830,18 @@ private fun FullscreenLyricsLandscape(
                 // The same seed rule the Apple Music page applies: the shell's colour starts on black
                 // and only turns into the palette colour once the palette resolves.
                 val paletteColor = state.startColor.value
+                // Switches to the animated background by itself when that setting is on.
                 AppleMusicArtworkBackdrop(
                     state = state,
                     actions = actions,
                     seedColor = if (paletteColor == Color.Black) seed else paletteColor,
+                )
+            } else if (rememberAnimatedLyricsBackground()) {
+                LyricsFlowBackground(
+                    artwork = state.screenData.bitmap,
+                    videoId = state.videoId,
+                    positionMs = state.timelineState.current,
+                    playing = state.controllerState.isPlaying,
                 )
             } else {
                 AnimatedLyricsGradientBackground(color = color)
@@ -1069,7 +1081,7 @@ private fun FullscreenLyricsDesktopChrome(
                 )
             }
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                Slider(
+                ValueSlider(
                     value = volumeValue,
                     onValueChangeFinished = {
                         isVolumeSliding = false

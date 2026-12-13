@@ -5,6 +5,7 @@ package com.maxrave.data.repository
 import com.maxrave.data.db.datasource.LocalDataSource
 import com.maxrave.data.mapping.toCanvasResult
 import com.maxrave.data.mapping.toLyrics
+import com.maxrave.domain.data.entities.DeletedLyricsEntity
 import com.maxrave.domain.data.entities.LyricsEntity
 import com.maxrave.domain.data.entities.TranslatedLyricsEntity
 import com.maxrave.domain.data.model.browse.album.Track
@@ -12,8 +13,12 @@ import com.maxrave.domain.data.model.browse.artist.ArtistEditorial
 import com.maxrave.domain.data.model.browse.artist.ArtistLogo
 import com.maxrave.domain.data.model.browse.artist.ArtistMotion
 import com.maxrave.domain.data.model.canvas.CanvasResult
+import com.maxrave.domain.data.model.lyrics.LyricsCandidate
+import com.maxrave.domain.data.model.lyrics.LyricsSource
+import com.maxrave.domain.data.model.lyrics.LyricsSourceAnswer
 import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.metadata.SimpMusicLyrics
+import com.maxrave.domain.data.model.metadata.lyricsContentId
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.LyricsCanvasRepository
@@ -27,17 +32,25 @@ import com.maxrave.domain.utils.toSyncedLyrics
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.logger.Logger
 import com.maxrave.spotify.Spotify
+import com.maxrave.spotify.model.response.spotify.search.SpotifySearchResponse
+import com.maxrave.domain.utils.trackMatchScore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.simpmusic.aiservice.AiClient
+import org.simpmusic.lyrics.FoundLyrics
+import org.simpmusic.lyrics.LyricsSearch
 import org.simpmusic.lyrics.SimpMusicLyricsApiException
 import org.simpmusic.lyrics.SimpMusicLyricsClient
 import org.simpmusic.lyrics.am.AMAlbumResource
@@ -51,6 +64,7 @@ import org.simpmusic.lyrics.models.request.TranslatedLyricsBody
 import org.simpmusic.lyrics.parser.parseTtmlLyrics
 import kotlin.math.abs
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 
 internal class LyricsCanvasRepositoryImpl(
@@ -69,14 +83,36 @@ internal class LyricsCanvasRepositoryImpl(
 
     override fun getSavedLyrics(videoId: String): Flow<LyricsEntity?> = flow { emit(localDataSource.getSavedLyrics(videoId)) }.flowOn(Dispatchers.IO)
 
+    /** A pick and an automatic save of the same song can run at once; whole, one after the other, the pick always stays. */
+    private val lyricsWriteLock = Mutex()
+
+    // A fetch that was already running can finish after the user picked a copy.
     override suspend fun insertLyrics(lyricsEntity: LyricsEntity) =
         withContext(Dispatchers.IO) {
-            localDataSource.insertLyrics(lyricsEntity)
+            lyricsWriteLock.withLock {
+                if (localDataSource.getSavedLyrics(lyricsEntity.videoId)?.pickedFrom == null) localDataSource.insertLyrics(lyricsEntity)
+            }
+        }
+
+    override suspend fun insertPickedLyrics(lyricsEntity: LyricsEntity) =
+        withContext(Dispatchers.IO) {
+            lyricsWriteLock.withLock {
+                localDataSource.insertLyrics(lyricsEntity)
+                localDataSource.deleteTranslatedLyrics(lyricsEntity.videoId)
+            }
+        }
+
+    override suspend fun clearPickedLyrics(videoId: String) =
+        withContext(Dispatchers.IO) {
+            lyricsWriteLock.withLock {
+                localDataSource.clearPickedLyrics(videoId)
+                localDataSource.deleteTranslatedLyrics(videoId)
+            }
         }
 
     override suspend fun insertTranslatedLyrics(translatedLyrics: TranslatedLyricsEntity) =
         withContext(Dispatchers.IO) {
-            localDataSource.insertTranslatedLyrics(translatedLyrics)
+            lyricsWriteLock.withLock { localDataSource.insertTranslatedLyrics(translatedLyrics) }
         }
 
     override fun getSavedTranslatedLyrics(
@@ -179,34 +215,7 @@ internal class LyricsCanvasRepositoryImpl(
                             .searchSpotifyTrack(q, authToken, spotifyClientToken)
                             .onSuccess { searchResponse ->
                                 Logger.d("Canvas", "Spotify search: ${searchResponse.data?.searchV2?.tracksV2?.items?.size ?: 0} tracks")
-                                val track =
-                                    if (duration != 0) {
-                                        searchResponse.data?.searchV2?.tracksV2?.items?.find {
-                                            abs(
-                                                (
-                                                    (
-                                                        (
-                                                            it.item
-                                                                ?.data
-                                                                ?.duration
-                                                                ?.totalMilliseconds ?: (0 / 1000)
-                                                        ) - duration
-                                                    )
-                                                ),
-                                            ) < 1
-                                        }
-                                            ?: searchResponse.data
-                                                ?.searchV2
-                                                ?.tracksV2
-                                                ?.items
-                                                ?.firstOrNull()
-                                    } else {
-                                        searchResponse.data
-                                            ?.searchV2
-                                            ?.tracksV2
-                                            ?.items
-                                            ?.firstOrNull()
-                                    }
+                                val track = searchResponse.trackMatching(duration, song?.title, song?.artistName.orEmpty())
                                 if (track != null) {
                                     Logger.d("Canvas", "Spotify track: ${track.item?.data?.id}")
                                     spotify
@@ -391,6 +400,8 @@ internal class LyricsCanvasRepositoryImpl(
         dataStoreManager: DataStoreManager,
         query: String,
         duration: Int?,
+        title: String?,
+        artists: List<String>,
     ): Flow<Resource<Lyrics>> =
         flow {
             runCatching {
@@ -456,34 +467,7 @@ internal class LyricsCanvasRepositoryImpl(
                     spotify
                         .searchSpotifyTrack(q, authToken, spotifyClientToken)
                         .onSuccess { searchResponse ->
-                            val track =
-                                if (duration != 0 && duration != null) {
-                                    searchResponse.data?.searchV2?.tracksV2?.items?.find {
-                                        abs(
-                                            (
-                                                (
-                                                    (
-                                                        it.item
-                                                            ?.data
-                                                            ?.duration
-                                                            ?.totalMilliseconds ?: (0 / 1000)
-                                                    ) - duration
-                                                )
-                                            ),
-                                        ) < 1
-                                    }
-                                        ?: searchResponse.data
-                                            ?.searchV2
-                                            ?.tracksV2
-                                            ?.items
-                                            ?.firstOrNull()
-                                } else {
-                                    searchResponse.data
-                                        ?.searchV2
-                                        ?.tracksV2
-                                        ?.items
-                                        ?.firstOrNull()
-                                }
+                            val track = searchResponse.trackMatching(duration, title, artists)
                             Logger.d("Lyrics", "track: $track")
                             if (track != null) {
                                 spotify
@@ -590,6 +574,113 @@ internal class LyricsCanvasRepositoryImpl(
                 }
         }.flowOn(Dispatchers.IO)
 
+    override fun getLyricsFrom(
+        source: LyricsSource,
+        title: String,
+        artist: String,
+        duration: Int?,
+    ): Flow<Resource<Lyrics>> =
+        flow {
+            searchByName(source, LyricsSearch(title, artist, duration, exact = true))
+                .onSuccess { found ->
+                    val lyrics = found.firstOrNull()?.lyrics?.toLyrics()
+                    if (lyrics != null) emit(Resource.Success<Lyrics>(lyrics)) else emit(Resource.Error<Lyrics>("Not found"))
+                }.onFailure {
+                    emit(Resource.Error<Lyrics>(it.message ?: "Not found"))
+                }
+        }.flowOn(Dispatchers.IO)
+
+    private suspend fun searchByName(
+        source: LyricsSource,
+        search: LyricsSearch,
+    ): Result<List<FoundLyrics>> =
+        when (source) {
+            LyricsSource.LRC_RED -> simpMusicLyrics.findLrcRedLyrics(search)
+            LyricsSource.KUGOU -> simpMusicLyrics.findKuGouLyrics(search)
+            LyricsSource.NETEASE -> simpMusicLyrics.findNetEaseLyrics(search)
+            LyricsSource.LRCLIB -> simpMusicLyrics.findLrclibLyrics(search)
+            else -> throw IllegalArgumentException("$source is not searched by name")
+        }
+
+    override fun searchLyrics(
+        dataStoreManager: DataStoreManager,
+        sources: List<LyricsSource>,
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Int?,
+    ): Flow<LyricsSourceAnswer> =
+        channelFlow {
+            fun candidate(
+                source: LyricsSource,
+                lyrics: Lyrics?,
+            ) = lyrics?.let { LyricsCandidate(source, title, artist, duration, it) }
+
+            suspend fun ask(source: LyricsSource): List<LyricsCandidate> =
+                when (source) {
+                    LyricsSource.SIMPMUSIC ->
+                        simpMusicLyrics
+                            .getLyrics(videoId)
+                            .recoverCatching { if ((it as? SimpMusicLyricsApiException)?.code == 404) emptyList() else throw it }
+                            .getOrThrow()
+                            .mapNotNull { copy ->
+                                copy.toLyrics()?.let { lyrics ->
+                                    LyricsCandidate(
+                                        source = source,
+                                        title = copy.songTitle,
+                                        artist = copy.artistName,
+                                        durationSeconds = copy.durationSeconds,
+                                        lyrics = lyrics.copy(simpMusicLyrics = SimpMusicLyrics(id = copy.id, vote = copy.vote)),
+                                    )
+                                }
+                            }
+
+                    LyricsSource.SPOTIFY ->
+                        listOfNotNull(
+                            candidate(
+                                source,
+                                getSpotifyLyrics(dataStoreManager, "$title $artist", duration, title, listOf(artist))
+                                    .firstOrNull { it is Resource.Success }
+                                    ?.data,
+                            ),
+                        )
+
+                    LyricsSource.BETTER_LYRICS ->
+                        listOfNotNull(candidate(source, getBetterLyrics(artist, title, duration).firstOrNull()?.data))
+
+                    LyricsSource.YOUTUBE ->
+                        listOfNotNull(
+                            candidate(
+                                source,
+                                getYouTubeCaption(dataStoreManager.youtubeSubtitleLanguage.first(), videoId).firstOrNull()?.data?.first,
+                            ),
+                        )
+
+                    LyricsSource.LRCLIB, LyricsSource.LRC_RED, LyricsSource.KUGOU, LyricsSource.NETEASE ->
+                        searchByName(source, LyricsSearch(title, artist, duration, exact = false))
+                            .getOrThrow()
+                            .map { LyricsCandidate(source, it.title, it.artist, it.durationSeconds, it.lyrics.toLyrics()) }
+                }
+
+            sources.forEach { source ->
+                launch {
+                    val found = runCatching { withTimeout(LYRICS_SEARCH_TIMEOUT) { ask(source) } }
+                    found.exceptionOrNull()?.let { Logger.w("Lyrics", "Search at ${source.id} failed: ${it.message}") }
+                    send(
+                        LyricsSourceAnswer(
+                            source = source,
+                            candidates =
+                                found
+                                    .getOrDefault(emptyList())
+                                    .filter { !it.lyrics.lines.isNullOrEmpty() }
+                                    .distinctBy { lyricsContentId(it.lyrics.lines) },
+                            failed = found.isFailure,
+                        ),
+                    )
+                }
+            }
+        }.flowOn(Dispatchers.IO)
+
     override fun getArtistEditorial(artistName: String): Flow<Resource<ArtistEditorial>> =
         flow {
             simpMusicLyrics
@@ -686,7 +777,7 @@ internal class LyricsCanvasRepositoryImpl(
         }.flowOn(Dispatchers.IO)
 
     // SimpMusic Lyrics
-    private val simpMusicLyricsTag = "AyushMuzicLyricsRepository"
+    private val simpMusicLyricsTag = "SimpMusicLyricsRepository"
 
     /** A 404 only means nobody has added lyrics for this song yet; anything else is a real failure. */
     private fun logSimpMusicLyricsFailure(
@@ -751,6 +842,7 @@ internal class LyricsCanvasRepositoryImpl(
                             lyrics
                                 .toLyrics()
                                 .copy(
+                                    id = lyrics.id,
                                     simpMusicLyrics =
                                         SimpMusicLyrics(
                                             id = lyrics.id,
@@ -794,6 +886,49 @@ internal class LyricsCanvasRepositoryImpl(
                 }.onFailure {
                     Logger.e(simpMusicLyricsTag, "Vote Translated Lyrics Error: ${it.message}")
                     emit(Resource.Error<String>(it.message ?: "Failed to vote translated lyrics"))
+                }
+        }.flowOn(Dispatchers.IO)
+
+    override suspend fun deleteLyrics(
+        videoId: String,
+        copies: List<Pair<String, String>>,
+    ) {
+        localDataSource.deleteLyrics(videoId)
+        localDataSource.deleteTranslatedLyrics(videoId)
+        copies.forEach { (provider, id) -> localDataSource.insertDeletedLyrics(DeletedLyricsEntity(videoId, provider, id)) }
+    }
+
+    override suspend fun isLyricsDeleted(
+        videoId: String,
+        provider: String,
+        lyricsId: String,
+    ): Boolean = localDataSource.isLyricsDeleted(videoId, provider, lyricsId)
+
+    override fun deleteSimpMusicLyrics(
+        lyricsId: String,
+        contributorEmail: String,
+    ): Flow<Resource<String>> =
+        flow {
+            simpMusicLyrics
+                .deleteLyrics(lyricsId, contributorEmail)
+                .onSuccess { emit(Resource.Success(it.id)) }
+                .onFailure {
+                    logSimpMusicLyricsFailure("Delete Lyrics Error", it)
+                    emit(Resource.Error<String>(it.message ?: "Failed to delete lyrics"))
+                }
+        }.flowOn(Dispatchers.IO)
+
+    override fun deleteSimpMusicTranslatedLyrics(
+        translatedLyricsId: String,
+        contributorEmail: String,
+    ): Flow<Resource<String>> =
+        flow {
+            simpMusicLyrics
+                .deleteTranslatedLyrics(translatedLyricsId, contributorEmail)
+                .onSuccess { emit(Resource.Success(it.id)) }
+                .onFailure {
+                    logSimpMusicLyricsFailure("Delete Translated Lyrics Error", it)
+                    emit(Resource.Error<String>(it.message ?: "Failed to delete translated lyrics"))
                 }
         }.flowOn(Dispatchers.IO)
 
@@ -919,6 +1054,9 @@ private fun AMArtwork.toPreviewFrameUrl(): String? =
 // the same reason the DAO and the local data source each declare their own: it is a value this
 // file has to recognise, not one it shares.
 private const val PLACEHOLDER_ALBUM_NAME = "Album"
+
+/** A source that has not answered a search by then is shown as one that could not be asked. */
+private val LYRICS_SEARCH_TIMEOUT = 15.seconds
 
 /**
  * The query cleaning the Spotify canvas search applies before it hits the network — featured-artist
@@ -1090,6 +1228,44 @@ private fun AMSongWithAlbum.matchesDuration(durationSeconds: Int): Boolean {
     if (durationSeconds <= 0) return true
     return abs(theirs / 1000L - durationSeconds) <= AM_DURATION_TOLERANCE_SECONDS
 }
+
+private const val SPOTIFY_DURATION_TOLERANCE_SECONDS = 3
+
+/**
+ * The Spotify search result that is the song being played: the best [trackMatchScore] of its name and
+ * artists against [title] and [artists], among results as long as the song within
+ * [SPOTIFY_DURATION_TOLERANCE_SECONDS]. A known title or length that nothing matches gives none at all:
+ * the top hit is then another song or another cut, whose lyrics or canvas would not fit. Length alone let
+ * "Told You So" (187 s) stand in for "Told You So (Brooks Remix)" (184 s); the old Levenshtein matcher
+ * (distance 15, under its limit of 20) would have taken it too.
+ */
+private fun SpotifySearchResponse.trackMatching(
+    durationSeconds: Int?,
+    title: String?,
+    artists: List<String>,
+): SpotifySearchResponse.Data.Search.TracksV2.Items? =
+    data
+        ?.searchV2
+        ?.tracksV2
+        ?.items
+        .orEmpty()
+        .mapNotNull { result ->
+            val track = result.item?.data ?: return@mapNotNull null
+            val score =
+                if (title.isNullOrBlank()) {
+                    1f
+                } else {
+                    trackMatchScore(title, artists, track.name.orEmpty(), track.artists?.items?.mapNotNull { it.profile?.name }.orEmpty())
+                }
+            val lengthMatches =
+                durationSeconds == null ||
+                    durationSeconds <= 0 ||
+                    track.duration?.totalMilliseconds?.let { abs(it - durationSeconds * 1000) <= SPOTIFY_DURATION_TOLERANCE_SECONDS * 1000 } == true
+            if (score > 0f && lengthMatches) result to score else null
+        }
+        // The first of the best, so Spotify's own order breaks a tie.
+        .maxByOrNull { it.second }
+        ?.first
 
 /**
  * Whether a credited name is the artist being played. Blank means the row carried no artist at all,

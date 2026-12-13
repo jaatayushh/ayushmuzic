@@ -68,8 +68,8 @@ class DiscordRpc(
         val endTime = now + ((durationMillis - currentPlaybackTimeMillis) / playbackSpeed).toLong()
         val buttons =
             listOf(
-                "Listen on AyushMuzic" to "https://simpmusic.org/app/watch?v=${song.videoId}",
-                "Visit AyushMuzic" to "https://github.com/maxrave-dev/AyushMuzic",
+                "Listen on SimpMusic" to "https://simpmusic.org/app/watch?v=${song.videoId}",
+                "Visit SimpMusic" to "https://github.com/maxrave-dev/SimpMusic",
             )
         gateway.sendPresence(
             Presence(
@@ -133,10 +133,10 @@ class DiscordRpc(
 
     private companion object {
         const val TAG = "DiscordRpc"
-        const val APP_NAME = "AyushMuzic"
+        const val APP_NAME = "SimpMusic"
         const val TYPE_LISTENING = 2
         const val USER_AGENT = "Discord-Android/314013;RNA"
         const val APP_ICON =
-            "https://fra.cloud.appwrite.io/v1/storage/buckets/683f1f620010ba0fa5b1/files/69007bc8001a28a7cea8/view?project=67ec0369002bd8a96885"
+            "https://api.simpmusic.org/storage/v1/object/public/images/logo.png"
     }
 }

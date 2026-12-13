@@ -5,7 +5,9 @@ import com.maxrave.domain.data.model.metadata.Lyrics
 import com.maxrave.domain.data.model.taste.TasteException
 import com.maxrave.domain.data.model.taste.TasteInput
 import com.maxrave.domain.data.model.taste.TasteReading
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
 
 class AiClient {
     private var aiService: AiService? = null
@@ -37,10 +39,14 @@ class AiClient {
 
     private fun rebuildAiService() {
         aiService =
-            if (apiKey != null) {
+            if (host == AIHost.KILO) {
+                // Keyless free tier only. Picking Kilo in Settings clears the shared key and sets its model;
+                // pinning both here also covers a key that comes back with a restored backup.
+                AiService(aiHost = host, apiKey = "")
+            } else if (apiKey != null) {
                 AiService(
                     aiHost = host,
-                    apiKey = apiKey!!,
+                    apiKey = apiKey.orEmpty(),
                     customModelId = customModelId,
                     customBaseUrl = customBaseUrl,
                     customHeaders = customHeaders,
@@ -73,6 +79,23 @@ class AiClient {
             result
         }
 
+    /** The provider's model IDs for the picker in Settings; a failure means the ID is typed by hand. */
+    suspend fun listModels(): Result<List<String>> {
+        val service = aiService ?: return Result.failure(IllegalStateException("AI service is not initialized. Please set host and apiKey."))
+        return try {
+            // The client only bounds socket reads (2 min) and nothing else, so a request that never
+            // connects kept the picker loading for good. withTimeoutOrNull, not withTimeout: its
+            // TimeoutCancellationException is a CancellationException and would be rethrown below.
+            withTimeoutOrNull(MODEL_LIST_TIMEOUT) { service.listModels() }
+                ?.let { Result.success(it) }
+                ?: Result.failure(IllegalStateException("No model list within $MODEL_LIST_TIMEOUT"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     /**
      * A reading of the listener's taste.
      *
@@ -81,6 +104,9 @@ class AiClient {
      * above never see this library's own exception types.
      */
     suspend fun describeTaste(input: TasteInput): Result<TasteReading> {
+        // The taste prompt carries listening history, and Kilo's keyless free tier may route to
+        // providers that log prompts (kilo.ai/docs), so it only ever goes out under the user's own key.
+        if (apiKey.isNullOrEmpty() || host == AIHost.KILO) return Result.failure(TasteException(TasteException.Kind.NOT_CONFIGURED))
         val service = aiService ?: return Result.failure(TasteException(TasteException.Kind.NOT_CONFIGURED))
         return try {
             Result.success(service.describeTaste(input))
@@ -99,5 +125,8 @@ class AiClient {
     private companion object {
         /** Bad request, bad key, no access, unknown model: retrying cannot help, Settings can. */
         val REJECTED_STATUS = setOf(400, 401, 403, 404)
+
+        /** Past this the picker gives up on the list and asks for the ID to be typed. */
+        val MODEL_LIST_TIMEOUT = 15.seconds
     }
 }

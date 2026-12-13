@@ -28,7 +28,7 @@ class LiveRoomSyncTest {
         ListenTogetherSession(
             ListenTogetherClient(
                 clientVersion = version,
-                userAgent = "AyushMuzic/test (org.simpmusic.test; JVM)",
+                userAgent = "SimpMusic/test (org.simpmusic.test; JVM)",
             ),
         )
 

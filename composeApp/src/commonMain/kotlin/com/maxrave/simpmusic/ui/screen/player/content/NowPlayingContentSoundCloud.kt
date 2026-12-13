@@ -2,12 +2,7 @@ package com.maxrave.simpmusic.ui.screen.player.content
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,7 +50,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -64,9 +58,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,7 +76,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -106,14 +99,13 @@ import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.lengthLabel
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.component.BlurredPicture
 import com.maxrave.simpmusic.ui.component.LiquidGlassContainer
 import com.maxrave.simpmusic.ui.component.LiquidGlassIconButton
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.TIMESTAMP_REGEX
 import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
-import com.maxrave.simpmusic.ui.icon.AddCircleOutline
-import com.maxrave.simpmusic.ui.icon.CheckCircle
 import com.maxrave.simpmusic.ui.icon.CommentOutline
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
@@ -142,6 +134,7 @@ import com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberAppleMu
 import com.maxrave.simpmusic.ui.screen.player.content.soundcloud.SoundCloudWaveform
 import com.maxrave.simpmusic.ui.screen.player.content.soundcloud.rememberSteadyPlayhead
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
+import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.seed
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SoundCloudPlayerViewModel
@@ -405,7 +398,7 @@ private fun NowPlayingSoundCloudLayout(
                     .background(colors.surfaceContainer)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = togglePlayPause),
         ) {
-            if (getPlatform() == Platform.Android) {
+            if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                 LeftToRight {
                     HorizontalPager(
                         state = state.artworkPagerState,
@@ -453,14 +446,14 @@ private fun NowPlayingSoundCloudLayout(
                 Column(horizontalAlignment = Alignment.Start) {
                     SoundCloudLabel(
                         text = state.screenData.nowPlayingTitle,
-                        textStyle = typo().titleMedium.copy(fontSize = 16.sp),
+                        textStyle = typo().titleMedium.copy(fontSize = scaledSp(16)),
                         color = colors.onSurface,
                         maxLines = TITLE_MAX_LINES,
                         stripAlpha = stripAlpha,
                     )
                     SoundCloudLabel(
                         text = state.screenData.artistName,
-                        textStyle = typo().bodyMedium.copy(fontSize = 14.sp),
+                        textStyle = typo().bodyMedium.copy(fontSize = scaledSp(14)),
                         color = colors.onSurfaceVariant,
                         maxLines = ARTIST_MAX_LINES,
                         stripAlpha = stripAlpha,
@@ -521,12 +514,18 @@ private fun NowPlayingSoundCloudLayout(
                     // The other styles' add-to-YouTube-Liked (signed in only, a tick once liked) and
                     // add-to-playlist, with the same actions.
                     if (state.isUserLoggedIn) {
-                        CornerIconButton(
+                        RoundButtonSurface(
                             backdrop = backdrop,
-                            icon = if (state.likeStatus) SimpIcons.CheckCircle else SimpIcons.AddCircleOutline,
-                            tint = colors.onSurface,
+                            size = 40.dp,
                             onClick = actions.onAddToYouTubeLiked,
-                        )
+                        ) {
+                            YouTubeLikedGlyph(
+                                liked = state.likeStatus,
+                                pending = state.youTubeLikePending,
+                                videoId = state.videoId,
+                                tint = colors.onSurface,
+                            )
+                        }
                     }
                     CornerIconButton(
                         backdrop = backdrop,
@@ -608,7 +607,7 @@ private fun NowPlayingSoundCloudLayout(
             ) {
                 Text(
                     text = formatDuration(scrubMs) + "   |   " + formatDuration(durationMs),
-                    style = typo().titleLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Normal),
+                    style = typo().titleLarge.copy(fontSize = scaledSp(24), fontWeight = FontWeight.Normal),
                     color = colors.onSurface,
                 )
             }
@@ -732,57 +731,45 @@ private fun NowPlayingSoundCloudLayout(
 
 /** One stable slot by the waveform: crossfade status takes the stream-quality line's place. */
 @Composable
-private fun SoundCloudPlaybackStatus(state: NowPlayingContentState) = LeftToRight {
-    val colors = MaterialTheme.colorScheme
-    val transition = rememberInfiniteTransition(label = "soundCloudCrossfadeSweep")
-    val sweep by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(3200, easing = LinearEasing), repeatMode = RepeatMode.Restart),
-        label = "soundCloudSweepHead",
-    )
-    Crossfade(
-        targetState = state.timelineState.isCrossfading to state.audioQualityLabel,
-        animationSpec = tween(300),
-        label = "soundCloudPlaybackStatus",
+private fun SoundCloudPlaybackStatus(state: NowPlayingContentState) =
+    LeftToRight {
+        val colors = MaterialTheme.colorScheme
+        val crossfading = state.timelineState.isCrossfading
+        val qualityAlpha by animateFloatAsState(
+            targetValue = if (crossfading) 0f else 1f,
+            animationSpec = lineSwapSpec(entering = !crossfading),
+            label = "soundCloudQualityAlpha",
+        )
         // Reserve the line even before format metadata arrives, so the waveform never jumps.
-        modifier = Modifier.fillMaxWidth().height(24.dp),
-    ) { (crossfading, quality) ->
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (crossfading) {
-                val span = 140f
-                val head = sweep * (span * 3f) - span
-                Text(
-                    text = stringResource(Res.string.crossfading),
-                    style =
-                        typo().labelSmall.copy(
-                            brush =
-                                Brush.horizontalGradient(
-                                    0f to colors.onSurface.copy(alpha = 0.45f),
-                                    0.5f to Color.White,
-                                    1f to colors.onSurface.copy(alpha = 0.45f),
-                                    startX = head,
-                                    endX = head + span,
-                                    tileMode = TileMode.Clamp,
-                                ),
-                        ),
-                    maxLines = 1,
-                )
-            } else if (quality != null) {
-                Row(modifier = Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = SimpIcons.Headphones,
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = quality, style = typo().labelSmall.copy(fontSize = 13.sp), color = colors.onSurfaceVariant, maxLines = 1)
+        Box(modifier = Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
+            Crossfade(
+                targetState = state.audioQualityLabel,
+                animationSpec = tween(300),
+                label = "soundCloudQuality",
+                modifier = Modifier.alpha(qualityAlpha),
+            ) { quality ->
+                if (quality != null) {
+                    Row(modifier = Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = SimpIcons.Headphones,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = quality, style = typo().labelSmall.copy(fontSize = scaledSp(13)), color = colors.onSurfaceVariant, maxLines = 1)
+                    }
                 }
             }
+            CrossfadeLabel(
+                crossfading = crossfading,
+                outgoingCover = state.outgoingCover,
+                incomingCover = state.incomingCover,
+                style = typo().labelSmall,
+                light = state.crossfadeLight,
+            )
         }
     }
-}
 
 /**
  * The artwork filling the card, or what plays in its place: a canvas (Spotify's, or Apple Music's
@@ -831,6 +818,7 @@ private fun SoundCloudArtwork(
             label = "soundCloudCover",
         )
         var artworkUrl by remember(thumbnailUrl) { mutableStateOf(thumbnailUrl) }
+        var cover by remember { mutableStateOf<ImageBitmap?>(null) }
         val request =
             ImageRequest
                 .Builder(LocalPlatformContext.current)
@@ -845,7 +833,11 @@ private fun SoundCloudArtwork(
             AsyncImage(
                 model = request,
                 contentDescription = null,
-                onSuccess = { if (isCurrentPage) actions.onArtworkBitmap(it.result.image.toImageBitmap()) },
+                onSuccess = {
+                    val bitmap = it.result.image.toImageBitmap()
+                    cover = bitmap
+                    if (isCurrentPage) actions.onArtworkBitmap(bitmap)
+                },
                 onError = {
                     val fallback = artworkUrl?.replace("maxresdefault", "hqdefault")
                     if (fallback != null && fallback != artworkUrl) artworkUrl = fallback
@@ -859,10 +851,9 @@ private fun SoundCloudArtwork(
         // From the bottom up to the line of lyrics the cover melts into a blurred copy of itself, faded
         // in by a DstIn mask on the smoothstep curve the scrim over it uses. At the top of the ramp the
         // copy is fully transparent, so it leaves no seam (ArtistScreen's header does the same). It fades
-        // with the cover, so a canvas or a video that takes over gets the scrim alone. Below Android 12
-        // blur is a no-op and the copy matches the cover.
+        // with the cover, so a canvas or a video that takes over gets the scrim alone.
         val scrim = MaterialTheme.colorScheme.scrim
-        val lowerBlur =
+        val lowerMask =
             remember(lowerBlockHeight, scrim) {
                 Modifier
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -873,14 +864,9 @@ private fun SoundCloudArtwork(
                             brush = smoothScrimBrush(from = scrim.copy(alpha = 0f), to = scrim, startY = lineY - LOWER_FADE_BAND.toPx(), endY = lineY),
                             blendMode = BlendMode.DstIn,
                         )
-                    }.blur(LOWER_BLUR)
+                    }
             }
-        AsyncImage(
-            model = request,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().alpha(coverAlpha).then(lowerBlur),
-        )
+        BlurredPicture(picture = cover, radius = LOWER_BLUR, modifier = Modifier.fillMaxSize().alpha(coverAlpha).then(lowerMask))
         if (showCurrentVideo) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
                 // A frame of the video's own shape, as M3 Expressive and the Apple Music style give
@@ -995,7 +981,7 @@ private fun PlayCountChip(
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = stringResource(Res.string.soundcloud_play_count_info, count),
-            style = typo().bodyMedium.copy(fontSize = 12.sp),
+            style = typo().bodyMedium.copy(fontSize = scaledSp(12)),
             color = colors.onSurface,
             maxLines = 1,
         )
@@ -1015,17 +1001,32 @@ private fun RoundButton(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
+    RoundButtonSurface(backdrop = backdrop, size = size, enabled = enabled, onClick = onClick) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (enabled) tint else tint.copy(alpha = 0.38f),
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+/**
+ * [RoundButton]'s glass circle around any content, for a glyph that animates on its own (the
+ * add-to-YouTube-Liked button).
+ */
+@Composable
+private fun RoundButtonSurface(
+    backdrop: PlatformBackdrop,
+    size: Dp,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     // A 1dp highlight, as on the other small round glass buttons: a circle this size catches only a
     // short arc of the default directional rim and reads as rimless.
     LiquidGlassContainer(backdrop = backdrop, modifier = Modifier.size(size), highlight = Highlight(width = 1.dp)) {
-        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxSize()) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (enabled) tint else tint.copy(alpha = 0.38f),
-                modifier = Modifier.size(iconSize),
-            )
-        }
+        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxSize(), content = content)
     }
 }
 
@@ -1084,7 +1085,7 @@ private fun CommentBox(
         QUICK_REACTIONS.forEach { emoji ->
             Text(
                 text = emoji,
-                style = typo().bodyMedium.copy(fontSize = 18.sp),
+                style = typo().bodyMedium.copy(fontSize = scaledSp(18)),
                 modifier =
                     Modifier
                         .clip(CircleShape)
@@ -1124,7 +1125,7 @@ private fun TimedCommentBubble(comment: TimedComment) {
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = comment.text,
-            style = typo().bodyMedium.copy(fontSize = 13.sp),
+            style = typo().bodyMedium.copy(fontSize = scaledSp(13)),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

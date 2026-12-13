@@ -54,6 +54,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.maxrave.common.LibraryChipType
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.taste.TasteProfile
 import com.maxrave.domain.utils.LocalResource
@@ -65,6 +66,7 @@ import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.copy
 import com.maxrave.simpmusic.extension.isScrollingUp
+import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.ultraThinBarStyle
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
@@ -154,6 +156,10 @@ fun LibraryScreen(
     if (getPlatform() == Platform.Android) {
         LaunchedEffect(Unit) { viewModel.refreshCachedPreview() }
     }
+    val replayMixPreview by viewModel.replayMixPreview.collectAsStateWithLifecycle()
+    LaunchedEffect(localTrackingEnabled) {
+        if (localTrackingEnabled) viewModel.refreshReplayMixPreview()
+    }
 
     val selectionState = rememberSongSelectionState()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -189,6 +195,7 @@ fun LibraryScreen(
     }
 
     LaunchedEffect(currentFilter) {
+        Telemetry.event("library_tab", "tab" to currentFilter.toStringValue())
         when (currentFilter) {
             LibraryChipType.YOUTUBE_MUSIC_PLAYLIST -> {
                 if (youTubePlaylist.data.isNullOrEmpty()) {
@@ -281,7 +288,14 @@ fun LibraryScreen(
                         state = state,
                     ) {
                         item {
-                            LibraryTilingBox(navController, libraryOverview, cachedPreview)
+                            // Replay Mix is ranked from playback_event, which local tracking fills.
+                            LibraryTilingBox(
+                                navController,
+                                libraryOverview,
+                                cachedPreview,
+                                replayMix = replayMixPreview,
+                                showReplayMix = localTrackingEnabled,
+                            )
                         }
 
                         // The reading is drawn from playback_event, so the card follows the same
@@ -514,6 +528,8 @@ fun LibraryScreen(
         Row(
             modifier =
                 Modifier
+                    // A mouse drags the row on Desktop, as Home's chip row does.
+                    .mouseDragScroll(chipRowState)
                     .horizontalScroll(chipRowState)
                     .padding(horizontal = 15.dp)
                     .padding(bottom = 8.dp)

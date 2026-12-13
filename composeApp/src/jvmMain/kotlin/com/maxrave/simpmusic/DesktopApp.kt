@@ -2,7 +2,6 @@ package com.maxrave.simpmusic
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -12,11 +11,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -37,19 +39,23 @@ import com.maxrave.domain.repository.LibrarySyncHostRepository
 import com.maxrave.data.io.getHomeFolderPath
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
+import com.maxrave.simpmusic.expect.DesktopFullscreen
 import com.maxrave.simpmusic.expect.ui.LibrarySyncLoginPrompt
-import com.maxrave.simpmusic.extension.DesktopWindowChrome
-import com.maxrave.simpmusic.ui.component.CustomTitleBar
+import com.maxrave.simpmusic.ui.component.MacAppearance
 import com.maxrave.simpmusic.ui.mini_player.MiniPlayerManager
 import com.maxrave.simpmusic.ui.mini_player.MiniPlayerWindow
 import com.maxrave.simpmusic.ui.theme.isDarkTheme
 import com.maxrave.simpmusic.utils.ComposeResUtils
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import com.maxrave.simpmusic.utils.VersionManager
+import com.maxrave.domain.utils.Telemetry
+import com.maxrave.domain.utils.TelemetrySink
+import io.sentry.metrics.SentryMetricsParameters
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.changeLanguageNative
 import dev.nucleusframework.composenativetray.tray.api.Tray
 import dev.nucleusframework.core.runtime.SingleInstanceManager
+import io.sentry.ScopeCallback
 import io.sentry.ScopeType
 import io.sentry.Sentry
 import io.sentry.SentryLevel
@@ -94,6 +100,7 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
 import java.security.MessageDigest
+import java.util.UUID
 import javax.swing.Timer
 
 private const val SENTRY_APP_OPEN = "app.open"
@@ -172,20 +179,29 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     // (wordbyword://lastfm-auth?token=…): the OS launched us with the token, this filter
     // discarded it, and the app merely came to the foreground while the login sat there
     // waiting forever. Any scheme we register with the OS must survive this line.
-    val deepLinkArg = args.firstOrNull()?.takeIf { DEEP_LINK_ARG.matches(it) }
+    val deepLinkArg =
+        args
+            .asSequence()
+            .map { it.trim().trim('"') }
+            .firstOrNull { DEEP_LINK_ARG.matches(it) }
     // Single-instance guard — MUST run before startKoin. The DataStore Koin
     // singleton is `createdAtStart`, so a second Windows instance would touch
     // ~/.simpmusic/settings.preferences_pb and crash with an "Unable to rename
     // ...tmp" IOException (#2044) before it ever reached the old in-Compose check.
     // Bail out here, before Koin/DataStore initialize.
+    //
+    // A second instance forwards its deep link inside the restore request itself: the library
+    // writes it before the request appears, so the running instance never looks too early (#2894).
     val isSingleInstance =
         SingleInstanceManager.isSingleInstance(
-            onRestoreRequest = { DesktopRestoreSignal.request() },
+            onRestoreFileCreated = { deepLinkArg?.let { DesktopDeepLinkHandler.writePendingUri(this, it) } },
+            onRestoreRequest = {
+                DesktopDeepLinkHandler.readPendingUri(this)
+                DesktopRestoreSignal.request()
+            },
         )
     if (!isSingleInstance) {
-        // Second instance: forward the deep link (if any) to the running instance,
-        // then exit. Nothing has touched the DataStore file yet.
-        deepLinkArg?.let { DesktopDeepLinkHandler.writePendingUri(it) }
+        // Second instance: the link is already on its way. Exit before Koin touches the DataStore file.
         return
     }
     // Past the guard on purpose: a second instance must not open the same log files.
@@ -219,7 +235,6 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 .get<DataStoreManager>()
                 .language
                 .first()
-                .substring(0..1)
         }
     changeLanguageNative(language)
 
@@ -230,17 +245,32 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         Sentry.init { options ->
             options.dsn = BuildKonfig.sentryDsn
             options.release = "simpmusic-desktop@${VersionManager.getVersionName()}"
+            // Runs started by desktopApp's JavaExec tasks (run, hotRunJvm) carry -Dsimpmusic.dev=true, as AppIdentity reads above.
+            options.environment = if (System.getProperty("simpmusic.dev") == "true") "development" else "production"
             options.setDiagnosticLevel(SentryLevel.ERROR)
             options.distinctId = installationId
             options.isSendDefaultPii = true
             options.setTracesSampler { context -> if (context.transactionContext.name == SENTRY_APP_OPEN) 1.0 else 0.0 }
+            // On the JVM the SDK adds the computer's hostname to every metric as server.address.
+            options.metrics.setBeforeSend { metric, _ ->
+                metric.attributes?.remove("server.address")
+                metric
+            }
         }
         // sentry-java fills in no OS context on the JVM (only sentry-android does). The global scope reaches
         // every event and the app.open transaction, on every thread.
-        Sentry.configureScope(ScopeType.GLOBAL) { it.contexts.setOperatingSystem(desktopOs()) }
+        val os = desktopOs()
+        Sentry.configureScope(ScopeType.GLOBAL) { it.contexts.setOperatingSystem(os) }
         if (installationId != null) Sentry.setUser(User().apply { id = installationId })
         Sentry.startSession()
         Sentry.startTransaction(SENTRY_APP_OPEN, SENTRY_APP_OPEN).finish()
+        // The JVM SDK adds no OS to metrics; same keys as Android's, values as Sentry shows them on crashes.
+        Telemetry.devicePersona =
+            buildMap {
+                os.name?.let { put("os.name", it) }
+                os.version?.let { put("os.version", it) }
+            }
+        Telemetry.sink = DesktopTelemetrySink
     }
 
     val mediaPlayerHandler by inject<MediaPlayerHandler>(MediaPlayerHandler::class.java)
@@ -261,9 +291,14 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             },
         )
     }
+    // A stack trace when there is one (mpv's own errors have none); otherwise the old message, so those issues keep grouping.
     mediaPlayerHandler.pushPlayerError = { error ->
-        Sentry.withScope { scope ->
-            Sentry.captureMessage("Player Error: ${error.message}, code: ${error.errorCode}, code name: ${error.errorCodeName}")
+        val tags = ScopeCallback { scope -> Telemetry.playerErrorTags(error).forEach { (key, value) -> scope.setTag(key, value) } }
+        val cause = error.cause
+        if (cause != null) {
+            Sentry.captureException(cause, tags)
+        } else {
+            Sentry.captureMessage("Player Error: ${error.message}, code: ${error.errorCode}, code name: ${error.errorCodeName}", tags)
         }
         com.maxrave.simpmusic.telemetry.AyushMuzicTelemetry.reportPlayerError(
             errorMessage = "Player Error: ${error.message}, code: ${error.errorCode}, code name: ${error.errorCodeName}",
@@ -305,6 +340,9 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         // second instance launches: bring the window back to the foreground and
         // consume any deep link the second instance forwarded.
         LaunchedEffect(Unit) {
+            // A restore request that arrived before this collector existed was dropped by the
+            // flow, but its deep link was kept: deliver it now.
+            DesktopDeepLinkHandler.consumePendingUri()
             DesktopRestoreSignal.requests.collect {
                 isVisible = true
                 windowState.isMinimized = false
@@ -364,25 +402,56 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 exitApplication()
             }
         }
-        // Windows and Linux keep the native title bar (on Linux, undecorated + transparent
-        // breaks on some distros/WMs). Only macOS draws the custom one.
-        val nativeTitleBar = !isMacOS
-        // Publish whether the custom title bar will be mounted so getScreenSizeInfo() can
-        // subtract the 40dp strip it occupies above the content (see DesktopWindowChrome).
-        LaunchedEffect(nativeTitleBar) {
-            DesktopWindowChrome.customTitleBarVisible = !nativeTitleBar
-        }
+        // Every OS keeps its own title bar. On macOS it takes the app's theme below.
         Window(
             onCloseRequest = {
                 isVisible = false
             },
             title = stringResource(Res.string.app_name),
             icon = painterResource(Res.drawable.circle_app_icon),
-            undecorated = !nativeTitleBar,
-            transparent = !nativeTitleBar,
             state = windowState,
             visible = isVisible,
+            // F11 toggles full screen; Esc leaves it, and only then is the key taken.
+            onPreviewKeyEvent = { event ->
+                when {
+                    event.type != KeyEventType.KeyDown -> false
+                    event.key == Key.F11 -> {
+                        DesktopFullscreen.toggle()
+                        true
+                    }
+                    event.key == Key.Escape && DesktopFullscreen.isFullscreen -> {
+                        DesktopFullscreen.toggle()
+                        true
+                    }
+                    else -> false
+                }
+            },
         ) {
+            DisposableEffect(window, windowState) {
+                DesktopFullscreen.attach(window, windowState)
+                onDispose { DesktopFullscreen.detach() }
+            }
+            // macOS: AWT starts the app in light Aqua, so the system title bar is white whatever
+            // the theme. The appearance gives the title and AppKit dialogs the theme's colours; a
+            // transparent title bar over the window background gives the bar the same black or
+            // white the window paints behind the panels.
+            if (isMacOS) {
+                // Resolved inside the window, where isSystemInDarkTheme() has the system theme.
+                val themeMode by sharedViewModel
+                    .getThemeMode()
+                    .collectAsState(DataStoreManager.THEME_MODE_DARK)
+                val isDark = isDarkTheme(themeMode)
+                LaunchedEffect(window) {
+                    window.rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
+                }
+                LaunchedEffect(window, isDark) {
+                    MacAppearance.set(isDark)
+                    window.background = if (isDark) java.awt.Color.BLACK else java.awt.Color.WHITE
+                }
+            }
+            LaunchedEffect(windowState.placement) {
+                if (windowState.placement == WindowPlacement.Floating) DesktopFullscreen.restoreMaximized()
+            }
             // Returning from macOS System Settings is the only reliable time to learn whether the
             // user enabled notifications after denying the one-shot system prompt.
             DisposableEffect(window) {
@@ -450,38 +519,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                     }
                 }
             }
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (!nativeTitleBar) {
-                                Modifier.clip(RoundedCornerShape(12.dp))
-                            } else {
-                                Modifier
-                            },
-                        ),
-            ) {
-                if (!nativeTitleBar) {
-                    // The bar sits outside AppTheme, so the colours are resolved here from the
-                    // same stored setting AppTheme uses and handed down. Pure black / pure white
-                    // to match the window colour the shell paints behind the panels.
-                    val themeMode by sharedViewModel
-                        .getThemeMode()
-                        .collectAsState(DataStoreManager.THEME_MODE_DARK)
-                    val isDark = isDarkTheme(themeMode)
-                    CustomTitleBar(
-                        title = stringResource(Res.string.app_name),
-                        windowState = windowState,
-                        window = window,
-                        onCloseRequest = {
-                            isVisible = false
-                        },
-                        containerColor = if (isDark) Color.Black else Color.White,
-                        titleColor = if (isDark) Color.White else Color.Black,
-                    )
-                }
-
+            Column(modifier = Modifier.fillMaxSize()) {
                 val context = LocalPlatformContext.current
                 setSingletonImageLoaderFactory {
                     lateinit var imageLoader: ImageLoader
@@ -518,6 +556,8 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                         desktopNotificationManager::dismissPermissionDialog,
                     onOpenDesktopNotificationSettings =
                         desktopNotificationManager::openNotificationSettings,
+                    // macOS only; full screen hides the title bar, so the panels get their gap back.
+                    desktopPanelTop = if (isMacOS && !DesktopFullscreen.isFullscreen) 0.dp else 8.dp,
                 )
                 LibrarySyncLoginPrompt(sharedViewModel)
                 ToastHost()
@@ -553,8 +593,8 @@ private object DesktopRestoreSignal {
 
 /**
  * The OS's own machine id, hashed so the raw value never leaves the machine: stable across launches
- * and reinstalls without storing anything. Null when the OS will not say. Blocking (runs a process on
- * Windows and macOS).
+ * and reinstalls without storing anything. When the OS will not say, a random id kept in ~/.simpmusic
+ * (see [storedInstallationId]). Blocking (runs a process on Windows and macOS).
  */
 private fun machineId(): String? {
     val os = System.getProperty("os.name").orEmpty()
@@ -581,8 +621,34 @@ private fun machineId(): String? {
                 }
             }
         }.getOrNull()
-    if (raw.isNullOrBlank()) return null
+    if (raw.isNullOrBlank()) return storedInstallationId()
     return MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString("") { "%02x".format(it) }
+}
+
+/** A random id written once to ~/.simpmusic/installation_id, so a machine whose OS gives no id still has one. Null only if the file cannot be written. */
+private fun storedInstallationId(): String? =
+    runCatching {
+        val file = File(getHomeFolderPath(listOf(".simpmusic")), "installation_id")
+        file.takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: UUID.randomUUID().toString().also {
+                file.parentFile?.mkdirs()
+                file.writeText(it)
+            }
+    }.getOrNull()
+
+private object DesktopTelemetrySink : TelemetrySink {
+    override fun count(
+        name: String,
+        attributes: Map<String, String>,
+    ) = Sentry.metrics().count(name, 1.0, null, SentryMetricsParameters.create(attributes))
+
+    override fun add(
+        name: String,
+        value: Double,
+        attributes: Map<String, String>,
+    ) = Sentry.metrics().distribution(name, value, null, SentryMetricsParameters.create(attributes))
+
+    override fun flush() = Sentry.flush(2_000)
 }
 
 /**

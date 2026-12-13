@@ -24,7 +24,9 @@ val androidAppDir = rootProject.file("androidApp")
 
 android {
     namespace = "com.maxrave.simpmusic"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.spotify.music"
@@ -113,7 +115,6 @@ android {
             )
         }
         debug {
-            signingConfig = signingConfigs.getByName("release")
             // No ".dev" suffix: vivo matches the exact package, and a debug build is how this is tried on a vivo phone.
             isMinifyEnabled = false
         }
@@ -179,7 +180,7 @@ dependencies {
 
 // Only the Full build is shipped for vivo, so androidApp's FOSS-only Sentry meta cleanup is not repeated.
 sentry {
-    org.set("simpmusic")
+    org.set("ayushmuzic")
     projectName.set("android")
     ignoredBuildTypes.set(setOf("debug"))
     autoInstallation.enabled = false

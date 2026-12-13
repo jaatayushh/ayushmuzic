@@ -509,15 +509,16 @@ class MpvPlayer private constructor(
                 playbackRestarted = false
                 lastEmittedPlaying = null
                 val dataPtr = event.data
-                val reason =
-                    if (dataPtr == null) {
-                        MpvEndFileReason.QUIT
-                    } else {
-                        MpvEventEndFile(dataPtr).apply { read() }.reason
-                    }
+                val endFile = if (dataPtr != null) MpvEventEndFile(dataPtr).apply { read() } else null
+                val reason = endFile?.reason ?: MpvEndFileReason.QUIT
                 when (reason) {
                     MpvEndFileReason.EOF -> listener?.finished(this)
-                    MpvEndFileReason.ERROR -> listener?.error(this)
+                    MpvEndFileReason.ERROR -> {
+                        val errCode = endFile?.error ?: 0
+                        val errStr = lib.mpv_error_string(errCode)
+                        Logger.e(TAG, "mpv playback error: code=$errCode ($errStr)")
+                        listener?.error(this)
+                    }
                     MpvEndFileReason.STOP -> listener?.stopped(this)
                     // QUIT / REDIRECT carry no meaning for this backend.
                     else -> Unit

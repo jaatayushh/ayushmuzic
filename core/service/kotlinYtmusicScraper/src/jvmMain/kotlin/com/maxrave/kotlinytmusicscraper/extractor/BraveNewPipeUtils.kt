@@ -25,8 +25,9 @@ private val streamHealthCheckClient: OkHttpClient by lazy {
 }
 
 /**
- * Pick one random URL whose itag belongs to [ITAG.AUDIO] or [ITAG.VIDEO] and verify it with a 1-byte range request.
- * Returns true when the response code is in the 200..299 range.
+ * Pick one random URL whose itag belongs to [ITAG.AUDIO] or [ITAG.VIDEO] and HEAD it. Returns true
+ * only when the response code is in the 200..299 range. We only health-check those URLs because
+ * they are the ones the player will actually use; lower-quality extras can stay unverified.
  */
 internal fun List<Pair<Int, String>>.headCheckRandomStream(): Boolean {
     val required = ITAG.AUDIO + ITAG.VIDEO
@@ -36,7 +37,7 @@ internal fun List<Pair<Int, String>>.headCheckRandomStream(): Boolean {
             okhttp3.Request
                 .Builder()
                 .url(candidate.second)
-                .header("Range", "bytes=0-")
+                .header("Range", "bytes=0-1024")
                 .header("User-Agent", YouTubeClient.USER_AGENT_WEB)
                 .build()
         streamHealthCheckClient.newCall(request).execute().use { response ->

@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -14,6 +15,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.Font
 import simpmusic.composeapp.generated.resources.Res
@@ -21,8 +24,13 @@ import simpmusic.composeapp.generated.resources.poppins_bold
 import simpmusic.composeapp.generated.resources.poppins_medium
 import simpmusic.composeapp.generated.resources.poppins_regular
 
+/** The app's text font: the device's own with "Use system font" on ([LocalSystemFont]), Poppins otherwise. */
 @Composable
-fun fontFamily(): FontFamily =
+fun fontFamily(): FontFamily = if (LocalSystemFont.current) FontFamily.Default else poppinsFontFamily()
+
+/** Poppins whatever the setting says, for designs drawn in it, such as the listening receipt. */
+@Composable
+fun poppinsFontFamily(): FontFamily =
     FontFamily(
         Font(Res.font.poppins_regular, FontWeight.Normal, FontStyle.Normal),
         Font(Res.font.poppins_medium, FontWeight.Medium, FontStyle.Normal),
@@ -36,6 +44,58 @@ fun fontFamily(): FontFamily =
  * readable at light theme. Everything else leaves it false and gets theme-aware colors.
  */
 val LocalForceDarkText = staticCompositionLocalOf { false }
+
+/** Settings › Interface › Text size, stored as the entry's name under [TEXT_SIZE_KEY]. */
+enum class TextSize(
+    val scale: Float,
+) {
+    SMALL(0.9f),
+    DEFAULT(1f),
+    LARGE(1.1f),
+}
+
+const val TEXT_SIZE_KEY = "text_size"
+
+fun String?.toTextSize(): TextSize = TextSize.entries.firstOrNull { it.name == this } ?: TextSize.DEFAULT
+
+/**
+ * How much larger or smaller than the default the app's text is, on top of the device's own font size.
+ * Provided by [AppTheme], and by the Desktop mini player window, which sits outside it. [typo] applies it;
+ * a size written without [typo] takes it through [scaledSp].
+ */
+val LocalTextScale = staticCompositionLocalOf { 1f }
+
+/** A text size of its own, not one of [typo]'s, that still follows the Text size setting. */
+@Composable
+@ReadOnlyComposable
+fun scaledSp(size: Number): TextUnit = (size.toFloat() * LocalTextScale.current).sp
+
+/** Every role, the few [typo] leaves at Material's own sizes (buttons' labelLarge among them) included. */
+private fun Typography.scaled(scale: Float): Typography =
+    if (scale == 1f) {
+        this
+    } else {
+        Typography(
+            displayLarge = displayLarge.scaled(scale),
+            displayMedium = displayMedium.scaled(scale),
+            displaySmall = displaySmall.scaled(scale),
+            headlineLarge = headlineLarge.scaled(scale),
+            headlineMedium = headlineMedium.scaled(scale),
+            headlineSmall = headlineSmall.scaled(scale),
+            titleLarge = titleLarge.scaled(scale),
+            titleMedium = titleMedium.scaled(scale),
+            titleSmall = titleSmall.scaled(scale),
+            bodyLarge = bodyLarge.scaled(scale),
+            bodyMedium = bodyMedium.scaled(scale),
+            bodySmall = bodySmall.scaled(scale),
+            labelLarge = labelLarge.scaled(scale),
+            labelMedium = labelMedium.scaled(scale),
+            labelSmall = labelSmall.scaled(scale),
+        )
+    }
+
+private fun TextStyle.scaled(scale: Float): TextStyle =
+    copy(fontSize = fontSize * scale, lineHeight = if (lineHeight.isSpecified) lineHeight * scale else lineHeight)
 
 @Composable
 fun typo(
@@ -59,61 +119,15 @@ fun typo(
     val textDirection = if (rtl) TextDirection.Content else TextDirection.Unspecified
     val textAlign = if (rtl) TextAlign.Right else TextAlign.Unspecified
 
-    val defaultTypo = Typography()
     val typo =
         Typography(
-            displayLarge =
+            /***
+             * This typo().is use for the title of the Playlist, Artist, Song, Album, etc. in Home, Mood, Genre, Playlist, etc.
+             */
+            titleSmall =
                 TextStyle(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Normal,
-                    fontFamily = fontFamily,
-                    color = bodyColor,
-                    textDirection = textDirection,
-                    textAlign = textAlign,
-                ),
-            displayMedium =
-                defaultTypo.displayMedium.copy(
-                    fontFamily = fontFamily,
-                    color = bodyColor,
-                    textDirection = textDirection,
-                    textAlign = textAlign,
-                ),
-            displaySmall =
-                defaultTypo.displaySmall.copy(
-                    fontFamily = fontFamily,
-                    color = bodyColor,
-                    textDirection = textDirection,
-                    textAlign = textAlign,
-                ),
-            headlineLarge =
-                TextStyle(
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = fontFamily,
-                    color = bodyColor,
-                    textDirection = textDirection,
-                    textAlign = textAlign,
-                ),
-            headlineMedium =
-                TextStyle(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = fontFamily,
-                    color = bodyColor,
-                    textDirection = textDirection,
-                    textAlign = textAlign,
-                ),
-            headlineSmall =
-                defaultTypo.headlineSmall.copy(
-                    fontFamily = fontFamily,
-                    color = bodyColor,
-                    textDirection = textDirection,
-                    textAlign = textAlign,
-                ),
-            titleLarge =
-                TextStyle(
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                     fontFamily = fontFamily,
                     color = titleColor,
                     textDirection = textDirection,
@@ -128,18 +142,18 @@ fun typo(
                     textDirection = textDirection,
                     textAlign = textAlign,
                 ),
-            titleSmall =
+            titleLarge =
                 TextStyle(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
                     fontFamily = fontFamily,
                     color = titleColor,
                     textDirection = textDirection,
                     textAlign = textAlign,
                 ),
-            bodyLarge =
+            bodySmall =
                 TextStyle(
-                    fontSize = 18.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Normal,
                     fontFamily = fontFamily,
                     color = bodyColor,
@@ -155,17 +169,37 @@ fun typo(
                     textDirection = textDirection,
                     textAlign = textAlign,
                 ),
-            bodySmall =
+            bodyLarge =
                 TextStyle(
-                    fontSize = 11.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Normal,
                     fontFamily = fontFamily,
                     color = bodyColor,
                     textDirection = textDirection,
                     textAlign = textAlign,
                 ),
-            labelLarge =
-                defaultTypo.labelLarge.copy(
+            displayLarge =
+                TextStyle(
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Normal,
+                    fontFamily = fontFamily,
+                    color = bodyColor,
+                    textDirection = textDirection,
+                    textAlign = textAlign,
+                ),
+            headlineMedium =
+                TextStyle(
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = fontFamily,
+                    color = bodyColor,
+                    textDirection = textDirection,
+                    textAlign = textAlign,
+                ),
+            headlineLarge =
+                TextStyle(
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold,
                     fontFamily = fontFamily,
                     color = bodyColor,
                     textDirection = textDirection,
@@ -189,6 +223,7 @@ fun typo(
                     textDirection = textDirection,
                     textAlign = textAlign,
                 ),
+            // ...
         )
-    return typo
+    return typo.scaled(LocalTextScale.current)
 }

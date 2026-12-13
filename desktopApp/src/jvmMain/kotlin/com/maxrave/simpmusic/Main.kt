@@ -16,7 +16,7 @@ import java.awt.Toolkit
  * stub can delegate without duplicating any window-construction logic.
  */
 /**
- * Force the X11 WM_CLASS so the Linux taskbar/dock shows "AyushMuzic" instead of
+ * Force the X11 WM_CLASS so the Linux taskbar/dock shows "SimpMusic" instead of
  * the class name of whatever thread first touches AWT — with the Conveyor native
  * launcher that ends up being a Kotlin coroutine worker
  * (kotlinx.coroutines...CoroutineScheduler$Worker, hence the wrong dock label).

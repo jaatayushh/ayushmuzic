@@ -10,12 +10,16 @@ plugins {
 kotlin {
     android {
         namespace = "org.simpmusic.loginsync"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 26
     }
 
-    // Android sends, Desktop receives; iOS takes no part. With JVM-based targets only, commonMain can
-    // use javax.crypto directly — no expect/actual for the cipher.
+    // Android and iOS send, the Desktop receives. The cipher, gzip and UDP are expect/actual: JDK code
+    // in androidMain and jvmMain, CommonCrypto/zlib/posix in iosMain.
+    iosArm64()
+    iosSimulatorArm64()
     jvm()
 
     sourceSets {
@@ -25,6 +29,7 @@ kotlin {
                 implementation(libs.kotlinx.serialization.json)
                 // Transport: ktorExt carries `api(ktor-client-core)` and the per-platform engine, the
                 // same route listenTogether and kizzy take, so the engine choice stays in one place.
+                // iOS is the exception: see syncHttpEngine (SyncHttpEngine.kt).
                 implementation(projects.ktorExt)
                 // Logger.
                 implementation(projects.common)
@@ -36,6 +41,14 @@ kotlin {
                 // Only the Desktop hosts a server; the APK never ships these.
                 implementation(libs.ktor.server.core)
                 implementation(libs.ktor.server.cio)
+            }
+        }
+
+        iosMain {
+            dependencies {
+                // The iOS sync engine (plain HTTP over sockets, which App Transport Security does not
+                // govern). ktorExt also exports it; declared here so this transport does not rely on that.
+                implementation(libs.ktor.client.cio)
             }
         }
 

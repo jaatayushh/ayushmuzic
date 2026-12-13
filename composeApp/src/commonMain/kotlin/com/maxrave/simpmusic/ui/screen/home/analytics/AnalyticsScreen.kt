@@ -4,12 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,6 +58,10 @@ import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import simpmusic.composeapp.generated.resources.analytics_avg_per_day
 import simpmusic.composeapp.generated.resources.analytics_busiest_day
 import simpmusic.composeapp.generated.resources.analytics_by_decade
+import simpmusic.composeapp.generated.resources.analytics_calendar_hint
+import simpmusic.composeapp.generated.resources.analytics_calendar_summary
+import simpmusic.composeapp.generated.resources.analytics_listening_calendar
+import simpmusic.composeapp.generated.resources.analytics_milestones
 import simpmusic.composeapp.generated.resources.analytics_fingerprint
 import simpmusic.composeapp.generated.resources.analytics_listening_clock
 import simpmusic.composeapp.generated.resources.analytics_music_ratio
@@ -128,6 +135,8 @@ import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import com.maxrave.domain.extension.now
+import kotlinx.datetime.LocalDate
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.date_range
@@ -163,6 +172,9 @@ private val CONTENT_INSET = 24.dp
 /** The wider window follows the Apple Music headers, which sit at 32dp. */
 private val LANDSCAPE_GUTTER = 32.dp
 
+/** Below this the two-column body squeezes its charts and mosaics; Material's expanded width starts here. */
+private val TWO_COLUMN_MIN_WIDTH = 840.dp
+
 /** Status-bar inset + `top = 16.dp` + the 48.dp glass buttons + 16.dp of air below them. */
 private val TOP_STRIP = 80.dp
 
@@ -187,16 +199,13 @@ fun AnalyticsScreen(
     var showReceipt by rememberSaveable { mutableStateOf(false) }
     // The receipt has something to print once the period's top tracks and its totals are both in.
     val receiptReady = uiState.topTracks.data?.isNotEmpty() == true && uiState.stats.data != null
+    // Outside the items so a year with no play leaves no section gap behind.
+    val hasListeningYear = uiState.listeningYear.data?.playsByDay?.isNotEmpty() == true
     // Held only to decide whether the Wrapped banner has anything to point at. The entry needs
     // this year's own figures to say what is waiting, so there is no cheaper question to ask —
     // and the banner must be absent, not empty, when the year is too thin to fill a reel.
     val wrappedState by wrappedViewModel.uiState.collectAsStateWithLifecycle()
     val playingTrack by sharedViewModel.nowPlayingState.map { it?.track?.videoId }.collectAsState(null)
-
-    // Which header is used depends on the window's aspect ratio alone, exactly as on Album and
-    // Playlist: a portrait window gets the edge-to-edge artwork header, a landscape one gets the
-    // side-by-side header and a two-column body.
-    val isPortrait = screenSizeInfo.wDP < screenSizeInfo.hDP
 
     var currentItem by remember { mutableStateOf<SongEntity?>(null) }
     var itemBottomSheetShow by remember { mutableStateOf(false) }
@@ -297,12 +306,16 @@ fun AnalyticsScreen(
     // loop that kills the RuntimeShader — see the note in AlbumScreen.
     val headerBackdrop = rememberBackdrop(Color.Black)
 
-    Box(
+    BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxSize()
                 .background(pageBackground),
     ) {
+        // A portrait window gets the edge-to-edge artwork header and one column, as on Album and
+        // Playlist. So does a landscape window whose panel is too narrow for two columns, such as
+        // Desktop with the sidebar and Now Playing open beside it.
+        val isPortrait = screenSizeInfo.wDP < screenSizeInfo.hDP || maxWidth < TWO_COLUMN_MIN_WIDTH
         val listState = rememberLazyListState()
         LazyColumn(
             state = listState,
@@ -372,6 +385,10 @@ fun AnalyticsScreen(
 
             if (isPortrait) {
                 item { QuickFactsSection(uiState, CONTENT_INSET, 2) }
+                if (hasListeningYear) {
+                    item { ListeningCalendarSection(uiState, CONTENT_INSET) }
+                    item { MilestonesSection(uiState, CONTENT_INSET) }
+                }
                 item {
                     RecentlyPlayedSection(
                         uiState, navController, sharedViewModel, selectionState,
@@ -395,6 +412,10 @@ fun AnalyticsScreen(
                 // Full width, above the split: it is a reading about the whole period, and a
                 // strip across the top says that in a way a block inside one column cannot.
                 item { QuickFactsSection(uiState, LANDSCAPE_GUTTER + CONTENT_INSET, 4) }
+                if (hasListeningYear) {
+                    item { ListeningCalendarSection(uiState, LANDSCAPE_GUTTER + CONTENT_INSET) }
+                    item { MilestonesSection(uiState, LANDSCAPE_GUTTER + CONTENT_INSET) }
+                }
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = LANDSCAPE_GUTTER),
@@ -1116,9 +1137,72 @@ private fun DecadeSection(
 }
 
 @Composable
+private fun ListeningCalendarSection(
+    uiState: AnalyticsUiState,
+    gutter: Dp,
+) {
+    val year = uiState.listeningYear.data ?: return
+    val today = remember { now().date }
+    var selected by remember(year.year) { mutableStateOf<LocalDate?>(null) }
+    val plays = stringResource(Res.string.lower_plays)
+    Column {
+        SectionHeader(
+            title = stringResource(Res.string.analytics_listening_calendar),
+            gutter = gutter,
+            trailing = stringResource(Res.string.analytics_calendar_summary, "${year.plays}", "${year.activeDays}"),
+        )
+        Spacer(Modifier.height(12.dp))
+        ListeningCalendarGrid(
+            year = year,
+            today = today,
+            selected = selected,
+            onSelect = { selected = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text =
+                    selected?.let { day -> "${year.playsByDay[day] ?: 0} $plays · ${formatChartDay(day)}" }
+                        ?: stringResource(Res.string.analytics_calendar_hint),
+                style = typo().bodySmall,
+                color = if (selected != null) Color.White else Color.Unspecified,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            ListeningCalendarLegend()
+        }
+    }
+}
+
+@Composable
+private fun MilestonesSection(
+    uiState: AnalyticsUiState,
+    gutter: Dp,
+) {
+    val year = uiState.listeningYear.data ?: return
+    Column {
+        SectionHeader(stringResource(Res.string.analytics_milestones, "${year.year}"), gutter)
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter).height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            year.milestones.forEach { milestone ->
+                MilestoneCard(milestone, Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+    }
+}
+
+@Composable
 private fun SectionHeader(
     title: String,
     gutter: androidx.compose.ui.unit.Dp,
+    trailing: String? = null,
     onMore: (() -> Unit)? = null,
 ) {
     Row(
@@ -1131,6 +1215,7 @@ private fun SectionHeader(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+        if (trailing != null) Text(trailing, style = typo().bodySmall, maxLines = 1)
         if (onMore != null) {
             SectionHeaderButton(text = stringResource(Res.string.more), onClick = onMore)
         }

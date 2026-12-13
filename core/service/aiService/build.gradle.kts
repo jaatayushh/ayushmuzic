@@ -14,7 +14,9 @@ kotlin {
     // See: https://kotlinlang.org/docs/multiplatform-discover-project.html#targets
     android {
         namespace = "org.simpmusic.aiservice"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 26
     }
 
@@ -55,6 +57,8 @@ kotlin {
                 implementation(projects.domain)
                 implementation(libs.ktor.client.core)
                 implementation(libs.gemini.kotlin)
+                // The per-platform engine (Darwin on iOS, OkHttp elsewhere), as the other services use.
+                implementation(projects.ktorExt)
             }
         }
 

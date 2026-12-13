@@ -1,0 +1,48 @@
+package com.maxrave.simpmusic.expect.ui
+
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
+import coil3.toBitmap
+import com.maxrave.simpmusic.extension.toResizedBitmap
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+
+actual fun ImageBitmap.toByteArray(): ByteArray? {
+    val image = Image.makeFromBitmap(this.asSkiaBitmap())
+    val bytesArray =
+        image.encodeToData(EncodedImageFormat.JPEG, 100)?.bytes
+    return bytesArray
+}
+
+actual fun ImageBitmap.toPngByteArray(): ByteArray? {
+    val image = Image.makeFromBitmap(this.asSkiaBitmap())
+    return image.encodeToData(EncodedImageFormat.PNG)?.bytes
+}
+
+actual fun coil3.Image.toImageBitmap(): ImageBitmap =
+    this.toBitmap().asComposeImageBitmap()
+
+// Skia bitmaps live in memory and can always be read, so a plain resize is enough here.
+actual fun ImageBitmap.toReadableBitmap(
+    width: Int,
+    height: Int,
+): ImageBitmap = toResizedBitmap(width, height)
+
+actual fun imageBitmapOf(
+    pixels: IntArray,
+    width: Int,
+    height: Int,
+): ImageBitmap {
+    // An ARGB Int, lowest byte first, is BGRA.
+    val bytes = ByteArray(pixels.size * 4) { i -> (pixels[i / 4] shr (i % 4 * 8)).toByte() }
+    val bitmap = Bitmap()
+    bitmap.installPixels(ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), bytes, width * 4)
+    // Skia copies a bitmap that may still change every time it is drawn.
+    bitmap.setImmutable()
+    return bitmap.asComposeImageBitmap()
+}

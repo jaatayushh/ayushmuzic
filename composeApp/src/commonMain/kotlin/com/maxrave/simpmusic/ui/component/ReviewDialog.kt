@@ -43,7 +43,7 @@ fun ReviewDialog(
         confirmButton = {
             TextButton(onClick = {
                 onDoneReview.invoke()
-                uriHandler.openUri("https://github.com/maxrave-dev/AyushMuzic")
+                uriHandler.openUri("https://github.com/jaatayushh/ayushmuzic")
             }) {
                 Text(
                     stringResource(Res.string.give_a_star),

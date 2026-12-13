@@ -97,7 +97,8 @@ fun HomeDiscoverSection(
             val heroWidth = (maxWidth * 0.74f).coerceAtMost(HERO_TARGET_WIDTH)
             HorizontalCenteredHeroCarousel(
                 state = state,
-                maxItemWidth = heroWidth,
+                // Named maxItemWidth before material3 1.5; same parameter slot.
+                preferredItemWidth = heroWidth,
                 itemSpacing = 8.dp,
                 flingBehavior = flingBehavior,
                 contentPadding = PaddingValues(horizontal = 10.dp),
@@ -111,7 +112,7 @@ fun HomeDiscoverSection(
             ) { index ->
                 val song = songs[index]
                 val info = carouselItemDrawInfo
-                // A neighbour is only brought to the middle; the middle card is the one that plays or opens.
+                // A neighbour is only brought to the middle; the middle card is the one that plays.
                 val play: () -> Unit = {
                     if (info.isHero()) {
                         val videoId = song.videoId
@@ -149,11 +150,7 @@ fun HomeDiscoverSection(
                         .maskClip(RoundedCornerShape(28.dp))
                         .combinedClickable(
                             onClick = play,
-                            onLongClick = {
-                                if (!song.videoId.isNullOrEmpty()) {
-                                    sheetTrack = song.toTrack()
-                                }
-                            },
+                            onLongClick = { sheetTrack = song.toTrack() },
                         ),
                 ) {
                     AsyncImage(
@@ -163,18 +160,16 @@ fun HomeDiscoverSection(
                                 .data(currentThumbUrl)
                                 .diskCachePolicy(CachePolicy.ENABLED)
                                 .diskCacheKey(currentThumbUrl)
-                                .crossfade(400)
+                                .crossfade(550)
                                 .build(),
-                        contentDescription = null,
-                        placeholder = rememberHolderPainter(),
-                        error = rememberHolderPainter(),
                         onError = {
-                            if (currentThumbUrl?.contains("maxresdefault") == true) {
-                                currentThumbUrl = currentThumbUrl?.replace("maxresdefault", "hqdefault")
-                            } else if (currentThumbUrl != rawThumb && rawThumb != null) {
+                            if (currentThumbUrl != rawThumb && !rawThumb.isNullOrEmpty()) {
                                 currentThumbUrl = rawThumb
                             }
                         },
+                        contentDescription = null,
+                        placeholder = rememberHolderPainter(),
+                        error = rememberHolderPainter(),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().hoverZoom(hovered),
                     )

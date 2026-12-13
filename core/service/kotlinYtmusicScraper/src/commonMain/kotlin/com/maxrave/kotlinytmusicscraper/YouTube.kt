@@ -2,6 +2,8 @@ package com.maxrave.kotlinytmusicscraper
 
 import com.eygraber.uri.toKmpUri
 import com.maxrave.common.ITAG
+import com.maxrave.domain.data.model.radiobuilder.RadioBuilder
+import com.maxrave.domain.data.model.radiobuilder.RadioSeed
 import com.maxrave.kotlinytmusicscraper.YouTube.Companion.DEFAULT_VISITOR_DATA
 import com.maxrave.kotlinytmusicscraper.extension.toListFormat
 import com.maxrave.kotlinytmusicscraper.extractor.ExtractSource
@@ -79,6 +81,7 @@ import com.maxrave.kotlinytmusicscraper.pages.NextPage
 import com.maxrave.kotlinytmusicscraper.pages.NextResult
 import com.maxrave.kotlinytmusicscraper.pages.PlaylistContinuationPage
 import com.maxrave.kotlinytmusicscraper.pages.PlaylistPage
+import com.maxrave.kotlinytmusicscraper.pages.RadioBuilderParser
 import com.maxrave.kotlinytmusicscraper.pages.RelatedPage
 import com.maxrave.kotlinytmusicscraper.pages.SearchPage
 import com.maxrave.kotlinytmusicscraper.pages.SearchResult
@@ -103,6 +106,9 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.parseQueryString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -913,6 +919,11 @@ class YouTube {
             ytMusic.checkForFdroidUpdate().body<FdroidResponse>()
         }
 
+    suspend fun getAiArtistBlocklist(): Result<String> =
+        runCatching {
+            ytMusic.aiArtistBlocklist().bodyAsText()
+        }
+
     /**
      * SHA-256 of our release signing certificates: F-Droid ships the APK we sign, so it pins our keys.
      * The field is either one inline value or a YAML list (`- <hex>` per line), e.g. after a key rotation.
@@ -1295,6 +1306,75 @@ class YouTube {
             CommentsPageParser.parseCreated(ytMusic.createCommentReply(createReplyParams, text).body<CommentsResponse>())
         }
 
+    /**
+     * YouTube Music's radio builder page. The tuning page and the region's artists come from
+     * ANDROID_MUSIC signed out, since that client refuses the web cookie with HTTP 400. Signed in, the
+     * artists are the account's own instead, read off the taste builder (`FEmusic_tastebuilder` on
+     * WEB_REMIX); the region's list stays only when that comes back empty.
+     */
+    suspend fun radioBuilder(): Result<RadioBuilder> =
+        runCatching {
+            val page =
+                RadioBuilderParser.parse(
+                    Json.parseToJsonElement(ytMusic.radioBuilder(YouTubeClient.ANDROID_MUSIC, setLogin = false).bodyAsText()),
+                ) ?: error("No radio builder in the response")
+            // The signed-out seeds are the region's popular artists; a signed-in user gets their own
+            // from the taste builder, which takes the web cookie.
+            val tasteLists =
+                if (ytMusic.cookie.isNullOrEmpty()) {
+                    emptyList()
+                } else {
+                    runCatching {
+                        RadioBuilderParser.parseTasteArtists(
+                            Json.parseToJsonElement(
+                                ytMusic.browse(WEB_REMIX, browseId = "FEmusic_tastebuilder", setLogin = true).bodyAsText(),
+                            ),
+                        )
+                    }.onFailure { Logger.w(TAG, "Radio builder taste builder failed: ${it.message}") }
+                        .getOrDefault(emptyList())
+                }
+            // The taste builder pads the account's own lists with lists headed by the very region list
+            // the signed-out page gives (all 100 of them on the owner's account, from the 22nd list
+            // on). Those lists go whole. The account's own show their first artist, as the web page
+            // does, and the rest come in once it is picked, minus any region artist among them.
+            val regional = page.seeds.mapTo(HashSet()) { it.token.removeSuffix("z") }
+            val ownLists = tasteLists.filterNot { it.first().token.removeSuffix("z") in regional }
+            val heads = ownLists.map { it.first() }.distinctBy { it.token }
+            val related =
+                ownLists.associate { list ->
+                    list.first().token to list.drop(1).filterNot { it.token.removeSuffix("z") in regional }
+                }
+            Logger.i(
+                TAG,
+                "Radio builder: ${page.seeds.size} signed-out seeds, ${tasteLists.size} taste builder lists, " +
+                    "${heads.size} of them the account's own with ${related.values.sumOf { it.size }} related artists",
+            )
+            if (heads.isEmpty()) page else page.copy(seeds = heads, related = related)
+        }
+
+    /**
+     * Genres for the radio builder, read off the chips above the radios of [videoIds] (one `/next` each,
+     * at once), in the order they first appear. A song whose radio fails just adds none.
+     */
+    suspend fun radioGenres(videoIds: List<String>): List<RadioSeed> =
+        coroutineScope {
+            videoIds
+                .map { videoId ->
+                    async {
+                        runCatching {
+                            RadioBuilderParser.parseGenreChips(
+                                Json.parseToJsonElement(
+                                    ytMusic.next(WEB_REMIX, videoId, "RDAMVM$videoId", null, null, null).bodyAsText(),
+                                ),
+                            )
+                        }.onFailure { Logger.w(TAG, "Radio genres for a song failed: ${it.message}") }
+                            .getOrDefault(emptyList())
+                    }
+                }.awaitAll()
+                .flatten()
+                .distinctBy { it.token }
+        }
+
     /** Like, dislike, or undo either: [action] is the token the comment's toolbar carries for it. */
     suspend fun performCommentAction(action: String): Result<Unit> =
         runCatching {
@@ -1557,6 +1637,29 @@ class YouTube {
                             ),
                         ]
                     }.joinToString("")
+
+            nativePlaybackClient()?.let { client ->
+                val native = ytMusic.nativePlayer(client, videoId, visitorData(), cpn).body<PlayerResponse>()
+                check(native.playabilityStatus.status == "OK") {
+                    native.playabilityStatus.reason ?: "This track is unavailable to the iOS playback client"
+                }
+                val stream = native.streamingData
+                check(stream?.hlsManifestUrl != null || stream?.adaptiveFormats?.any { !it.url.isNullOrEmpty() } == true) {
+                    "No AAC or HLS stream is available for this track"
+                }
+                val thumb = native.videoDetails?.thumbnail?.thumbnails?.firstOrNull()
+                val type = if (thumb != null && thumb.width == thumb.height) MediaType.Song else MediaType.Video
+                // Signed in: YouTube Music's own client adds the Premium 256 kbps renditions, the
+                // way PipePipe supplements its configured client with WEB_REMIX.
+                val premium = premiumAudioFormats(ytMusic, videoId)
+                val merged =
+                    if (premium.isEmpty() || stream == null) {
+                        native
+                    } else {
+                        native.copy(streamingData = stream.copy(adaptiveFormats = premium + stream.adaptiveFormats))
+                    }
+                return@runCatching Triple(cpn, merged, type)
+            }
 
             var decodedSigResponse: PlayerResponse? = null
             val tempRes =

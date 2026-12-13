@@ -6,8 +6,8 @@ import com.maxrave.data.parser.parseGenreObject
 import com.maxrave.data.parser.parseMixedContent
 import com.maxrave.data.parser.parseMoodsMomentObject
 import com.maxrave.data.parser.parseNewRelease
-import com.maxrave.data.db.datasource.LocalDataSource
-import com.maxrave.kotlinytmusicscraper.models.WatchEndpoint
+import com.maxrave.domain.data.model.blocked.blocksCard
+import com.maxrave.domain.data.model.blocked.withoutBlocked
 import com.maxrave.domain.data.model.home.BrowsePage
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
@@ -16,10 +16,14 @@ import com.maxrave.domain.data.model.mood.MoodItem
 import com.maxrave.domain.data.model.mood.MoodSection
 import com.maxrave.domain.data.model.mood.genre.GenreObject
 import com.maxrave.domain.data.model.mood.moodmoments.MoodsMomentObject
+import com.maxrave.domain.data.model.radiobuilder.RadioBuilder
+import com.maxrave.domain.data.model.radiobuilder.RadioSeed
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.BlockedContentRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.kotlinytmusicscraper.YouTube
+import com.maxrave.kotlinytmusicscraper.pages.RadioBuilderParser
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -31,6 +35,7 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 
 /**
  * One resolved category cover plus when it was fetched.
@@ -53,7 +58,7 @@ private const val MOOD_ARTWORK_TTL_MILLIS = 7L * 24 * 60 * 60 * 1000
 internal class HomeRepositoryImpl(
     private val dataStoreManager: DataStoreManager,
     private val youTube: YouTube,
-    private val localDataSource: LocalDataSource,
+    private val blockedContentRepository: BlockedContentRepository,
 ) : HomeRepository {
     /**
      * Same posture as the Room converters: a cache written by an older build must not crash the
@@ -69,118 +74,8 @@ internal class HomeRepositoryImpl(
         viewString: String,
         songString: String,
     ): Flow<Resource<Triple<String?, List<HomeItem>, String?>>> =
-        flow<Resource<Triple<String?, List<HomeItem>, String?>>> {
+        flow {
             runCatching {
-                val isGuest = dataStoreManager.cookie.first().isEmpty()
-                if (isGuest && params == null) {
-                    val recentId = dataStoreManager.recentMediaId.first()
-                    val lastVideoId = if (recentId.isNotEmpty()) {
-                        recentId
-                    } else {
-                        localDataSource.getAllSongs(1).firstOrNull()?.videoId ?: ""
-                    }
-                    if (lastVideoId.isNotEmpty()) {
-                        val lastSong = localDataSource.getSong(lastVideoId)
-                        val songTitle = lastSong?.title ?: ""
-                        val artistName = lastSong?.artistName?.firstOrNull() ?: ""
-
-                        val nextResult = youTube.next(WatchEndpoint(videoId = lastVideoId)).getOrNull()
-                        if (nextResult != null && nextResult.items.isNotEmpty()) {
-                            val relatedRows = mutableListOf<HomeItem>()
-                            val relatedBrowseId = nextResult.relatedEndpoint?.browseId
-                            if (!relatedBrowseId.isNullOrEmpty()) {
-                                youTube.customQuery(browseId = relatedBrowseId).getOrNull()?.let { relatedResponse ->
-                                    val relatedContents = relatedResponse.contents
-                                        ?.singleColumnBrowseResultsRenderer
-                                        ?.tabs
-                                        ?.firstOrNull()
-                                        ?.tabRenderer
-                                        ?.content
-                                        ?.sectionListRenderer
-                                        ?.contents
-                                    val parsed = parseMixedContent(relatedContents, viewString, songString)
-                                    relatedRows.addAll(parsed.filter { it.contents.isNotEmpty() })
-                                }
-                            }
-
-                            val automixItems = nextResult.items.filter { it.id != lastVideoId }
-                            val automixContent = automixItems.map { it.toHomeContent() }
-
-                            val homeItems = mutableListOf<HomeItem>()
-
-                            // Row 1: Primary row: "Because you listened to [Song Title]"
-                            val primaryChunk = automixContent.take(8)
-                            if (primaryChunk.isNotEmpty()) {
-                                homeItems.add(
-                                    HomeItem(
-                                        title = if (songTitle.isNotEmpty()) "Because you listened to $songTitle" else "Recommended for You",
-                                        subtitle = if (artistName.isNotEmpty()) "Similar to $songTitle by $artistName" else null,
-                                        contents = primaryChunk,
-                                    )
-                                )
-                            }
-
-                            // Row 2: Artist row if available
-                            val artistTracks = if (artistName.isNotEmpty()) {
-                                automixContent.filter { it.artists?.any { a -> a.name.equals(artistName, ignoreCase = true) } == true }
-                            } else emptyList()
-                            if (artistTracks.size >= 2) {
-                                homeItems.add(
-                                    HomeItem(
-                                        title = "More from $artistName",
-                                        subtitle = "Popular tracks & features",
-                                        contents = artistTracks,
-                                    )
-                                )
-                            }
-
-                            // Add rows from related shelves (e.g. "You might also like", "Similar artists")
-                            for (rel in relatedRows) {
-                                if (homeItems.size < 7) {
-                                    homeItems.add(rel)
-                                }
-                            }
-
-                            // Fill remaining rows from the automix tracks
-                            val remainingTracks = automixContent.drop(8).filterNot { track ->
-                                artistTracks.any { it.videoId == track.videoId }
-                            }
-
-                            val thematicTitles = listOf(
-                                "Similar Tracks & Vibes" to "Music matching your current taste",
-                                "Radio Mix: ${songTitle.ifEmpty { "Similar Vibes" }}" to "Endless mix based on your last track",
-                                "Fans Also Like" to "Tracks popular with listeners of this style",
-                                "Recommended for You" to "Songs picked for you",
-                                "Discover More" to "Expand your music horizon",
-                                "Trending & Related" to "Popular tracks in similar genres",
-                            )
-
-                            var themeIdx = 0
-                            var chunkOffset = 0
-                            while (homeItems.size < 7 && chunkOffset < remainingTracks.size && themeIdx < thematicTitles.size) {
-                                val chunk = remainingTracks.drop(chunkOffset).take(6)
-                                if (chunk.isNotEmpty()) {
-                                    val (t, s) = thematicTitles[themeIdx]
-                                    homeItems.add(
-                                        HomeItem(
-                                            title = t,
-                                            subtitle = s,
-                                            contents = chunk,
-                                        )
-                                    )
-                                    chunkOffset += 6
-                                }
-                                themeIdx++
-                            }
-
-                            if (homeItems.isNotEmpty()) {
-                                emit(Resource.Success<Triple<String?, List<HomeItem>, String?>>(Triple(null, homeItems.take(7), null)))
-                                return@runCatching
-                            }
-                        }
-                    }
-                }
-
                 val limit = dataStoreManager.homeLimit.first()
                 youTube
                     .customQuery(browseId = "FEmusic_home", params = params)
@@ -317,7 +212,7 @@ internal class HomeRepositoryImpl(
 //                        }
                         Logger.d("Repository", "List size: ${list.size}")
                         val background = result.background?.musicThumbnailRenderer?.getThumbnailUrl()
-                        emit(Resource.Success(Triple(continueParam, list.toList(), background)))
+                        emit(Resource.Success(Triple(continueParam, list.toList().withoutBlocked(blockedContentRepository.blocked.first()), background)))
                     }.onFailure { error ->
                         emit(Resource.Error<Triple<String?, List<HomeItem>, String?>>(error.message.toString()))
                     }
@@ -349,7 +244,7 @@ internal class HomeRepositoryImpl(
                         viewString,
                         songString,
                     )
-                emit(Resource.Success(newContinueParam to list))
+                emit(Resource.Success(newContinueParam to list.withoutBlocked(blockedContentRepository.blocked.first())))
             }.onFailure {
                 emit(Resource.Error<Pair<String?, List<HomeItem>>>(it.message.toString()))
             }
@@ -363,7 +258,11 @@ internal class HomeRepositoryImpl(
             youTube
                 .newRelease()
                 .onSuccess { result ->
-                    emit(Resource.Success<List<HomeItem>>(parseNewRelease(result, newReleaseString, musicVideoString)))
+                    emit(
+                        Resource.Success<List<HomeItem>>(
+                            parseNewRelease(result, newReleaseString, musicVideoString).withoutBlocked(blockedContentRepository.blocked.first()),
+                        ),
+                    )
                 }.onFailure { error ->
                     emit(Resource.Error<List<HomeItem>>(error.message.toString()))
                 }
@@ -527,6 +426,7 @@ internal class HomeRepositoryImpl(
             youTube
                 .browse(browseId = browseId, params = params, songString = songString)
                 .onSuccess { result ->
+                    val blocked = blockedContentRepository.blocked.first()
                     emit(
                         Resource.Success(
                             BrowsePage(
@@ -535,7 +435,8 @@ internal class HomeRepositoryImpl(
                                     result.items
                                         .flatMap { it.items }
                                         .distinctBy { it.id }
-                                        .map { it.toHomeContent() },
+                                        .map { it.toHomeContent() }
+                                        .filterNot { blocked.blocksCard(it) },
                                 moods =
                                     result.items.flatMap { it.moods }.map { item ->
                                         MoodItem(
@@ -551,4 +452,23 @@ internal class HomeRepositoryImpl(
                     emit(Resource.Error<BrowsePage>(e.message.toString()))
                 }
         }.flowOn(Dispatchers.IO)
+
+    override fun getRadioBuilder(): Flow<Resource<RadioBuilder>> =
+        flow {
+            youTube
+                .radioBuilder()
+                .onSuccess { emit(Resource.Success(it)) }
+                .onFailure { e ->
+                    Logger.w("RadioBuilder", "Radio builder failed: ${e.message}")
+                    emit(Resource.Error<RadioBuilder>(e.message.toString()))
+                }
+        }.flowOn(Dispatchers.IO)
+
+    override fun radioId(
+        seedTokens: List<String>,
+        selectedChipIds: List<String>,
+    ): String? = RadioBuilderParser.radioId(seedTokens, selectedChipIds)
+
+    override suspend fun radioGenres(videoIds: List<String>): List<RadioSeed> =
+        withContext(Dispatchers.IO) { youTube.radioGenres(videoIds) }
 }

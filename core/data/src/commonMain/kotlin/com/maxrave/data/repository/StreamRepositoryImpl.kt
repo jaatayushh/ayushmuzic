@@ -89,6 +89,7 @@ internal class StreamRepositoryImpl(
         isDownloading: Boolean,
         isVideo: Boolean,
         muxed: Boolean,
+        audioMimeType: String?,
     ): Flow<String?> =
         flow {
             val itag =
@@ -168,11 +169,23 @@ internal class StreamRepositoryImpl(
                             ?: formatList.find { it.itag == ITAG.VIDEO_360P }
                             ?: formatList.find { !it.isAudio && it.url.isNullOrEmpty().not() }
                     val audioTwinItag = ITAG.highQualityTwinOf(itag)
+                    // Only a caller that names a decodable audio type (iOS/AVFoundation) narrows the choice;
+                    // with none, Android and Desktop pick exactly as before.
+                    val compatibleAudio = if (audioMimeType == null) formatList else
+                        formatList.filter { it.isAudio && it.mimeType?.startsWith(audioMimeType) == true }
                     val audioFormat =
-                        formatList.find { it.itag == itag } ?: if (audioTwinItag != null) {
-                            formatList.find { it.itag == audioTwinItag }
+                        if (audioMimeType == null) {
+                            formatList.find { it.itag == itag } ?: if (audioTwinItag != null) {
+                                formatList.find { it.itag == audioTwinItag }
+                            } else {
+                                formatList.find { it.isAudio && it.url.isNullOrEmpty().not() }
+                            }
                         } else {
-                            formatList.find { it.isAudio && it.url.isNullOrEmpty().not() }
+                            // The decodable list rarely holds the chosen itag (Opus 251/774 are not AAC), and its
+                            // first entry is the lowest rate (139, ~48 kbps). Without an exact match, take the best.
+                            compatibleAudio.find { it.itag == itag }
+                                ?: audioTwinItag?.let { twin -> compatibleAudio.find { it.itag == twin } }
+                                ?: compatibleAudio.filter { it.url.isNullOrEmpty().not() }.maxByOrNull { it.bitrate ?: 0 }
                         }
                     var format =
                         if (isVideo) {
@@ -180,6 +193,10 @@ internal class StreamRepositoryImpl(
                         } else {
                             audioFormat
                         }
+                    if (format == null && audioMimeType != null && !isVideo && !muxed) {
+                        format = compatibleAudio.maxByOrNull { it.bitrate ?: 0 }
+                        if (format == null) { emit(null); return@onSuccess }
+                    }
                     if (format == null) {
                         format = formatList.lastOrNull { it.url.isNullOrEmpty().not() }
                     }
@@ -199,11 +216,18 @@ internal class StreamRepositoryImpl(
                             ", expires in ${response.streamingData?.expiresInSeconds}s",
                     )
                     val durationSecond = response.videoDetails?.lengthSeconds?.toIntOrNull()
-                    // AutoMix metadata from Tidal official API
-                    var tidalBpm: Int? = null
-                    var tidalMusicKey: String? = null
-                    var tidalKeyScale: String? = null
-                    if (!isVideo && durationSecond != null && data.third == MediaType.Song) {
+                    // AutoMix metadata from Tidal. What an earlier lookup found is kept: it is never asked
+                    // for again and never wiped by a failed lookup, which is what a 429 used to do on every
+                    // re-resolution. Asked only while AutoMix (crossfade on Auto) is on, the one thing that
+                    // uses it.
+                    val stored = if (isVideo) null else localDataSource.getNewFormat(videoId)
+                    var tidalBpm: Int? = stored?.bpm
+                    var tidalMusicKey: String? = stored?.musicKey
+                    var tidalKeyScale: String? = stored?.keyScale
+                    val autoMixOn =
+                        dataStoreManager.crossfadeEnabled.first() == DataStoreManager.TRUE &&
+                            dataStoreManager.crossfadeDuration.first() == DataStoreManager.CROSSFADE_DURATION_AUTO
+                    if (tidalBpm == null && autoMixOn && !isVideo && durationSecond != null && data.third == MediaType.Song) {
                         val title = response.videoDetails?.title ?: ""
                         val author = response.videoDetails?.author ?: ""
                         val q =
@@ -284,7 +308,13 @@ internal class StreamRepositoryImpl(
                             if (muxed) {
                                 response.streamingData?.hlsManifestUrl
                             } else {
-                                format?.url?.plus("&cpn=${data.first}")
+                                format?.url?.let { url ->
+                                    if (youTube.isManifestUrl(url)) {
+                                        url.plus("&cpn=${data.first}")
+                                    } else {
+                                        url.plus("&cpn=${data.first}&range=0-${format.contentLength ?: 10000000}")
+                                    }
+                                }
                             },
                         )
                     } else {
@@ -292,7 +322,13 @@ internal class StreamRepositoryImpl(
                             if (muxed) {
                                 response.streamingData?.hlsManifestUrl
                             } else {
-                                format?.url
+                                format?.url?.let { url ->
+                                    if (youTube.isManifestUrl(url)) {
+                                        url
+                                    } else {
+                                        url.plus("&range=0-${format.contentLength ?: 10000000}")
+                                    }
+                                }
                             },
                         )
                     }
@@ -390,8 +426,12 @@ internal class StreamRepositoryImpl(
 
     override suspend fun invalidateFormat(videoId: String) {
         withContext(Dispatchers.IO) {
-            Logger.d("Stream", "Invalidating and deleting cached format for $videoId")
-            localDataSource.deleteNewFormat(videoId)
+            localDataSource.getNewFormat(videoId)?.let { format ->
+                Logger.d("Stream", "Invalidating cached format for $videoId")
+                localDataSource.updateNewFormat(
+                    format.copy(expiredTime = now().plusSeconds(-1)),
+                )
+            }
         }
     }
 }

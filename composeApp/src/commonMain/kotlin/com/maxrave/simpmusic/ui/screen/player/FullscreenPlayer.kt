@@ -3,7 +3,6 @@ package com.maxrave.simpmusic.ui.screen.player
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.indication
@@ -34,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -70,9 +68,12 @@ import com.maxrave.simpmusic.extension.formatDuration
 import com.maxrave.simpmusic.extension.lengthLabel
 import com.maxrave.simpmusic.extension.rememberIsInPipMode
 import com.maxrave.simpmusic.extension.smoothScrimBrush
+import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.ui.component.AddLyricsSheet
+import com.maxrave.simpmusic.ui.component.FindLyricsSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.ValueSlider
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.FullscreenExit
@@ -129,6 +130,7 @@ fun FullscreenPlayer(
     var showBottom by rememberSaveable { mutableStateOf(false) }
     // The song Add lyrics was opened for, as its id, title and artist; see NowPlayingScreen.
     var addLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var findLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var isSliding by rememberSaveable {
         mutableStateOf(false)
     }
@@ -349,7 +351,7 @@ fun FullscreenPlayer(
                                         Modifier
                                             .fillMaxWidth()
                                             .wrapContentHeight(align = Alignment.CenterVertically)
-                                            .basicMarquee(
+                                            .titleMarquee(
                                                 iterations = Int.MAX_VALUE,
                                                 animationMode = MarqueeAnimationMode.Immediately,
                                             ).focusable(),
@@ -589,7 +591,7 @@ fun FullscreenPlayer(
                                         }
                                     }
                                     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                        Slider(
+                                        ValueSlider(
                                             // Fraction, not 0..100 — see the note in NowPlayingScreen:
                                             // material3 alpha25 drops valueRange on its
                                             // binary-compatibility overload.
@@ -763,7 +765,12 @@ fun FullscreenPlayer(
                     onDismiss = { showBottom = false },
                     navController = navController,
                     setSleepTimerEnable = true,
-                    changeMainLyricsProviderEnable = true,
+                    changeLyricsSourcesEnable = true,
+                    onFindLyrics = {
+                        sharedViewModel.nowPlayingState.value?.songEntity?.let { song ->
+                            findLyricsFor = arrayListOf(song.videoId, song.title, song.artistName?.firstOrNull().orEmpty())
+                        }
+                    },
                     song = null,
                     // Offered only once every provider and the offline cache came back empty for this song.
                     onAddLyrics =
@@ -776,6 +783,7 @@ fun FullscreenPlayer(
                         } else {
                             null
                         },
+                    onDeleteLyrics = nowPlayingState.lyricsData?.let { shown -> { sharedViewModel.deleteLyrics(shown) } },
                 )
             }
             addLyricsFor?.let { (videoId, title, artist) ->
@@ -784,6 +792,15 @@ fun FullscreenPlayer(
                     artist = artist,
                     onSave = { lyrics -> sharedViewModel.saveUserLyrics(videoId, lyrics) },
                     onDismiss = { addLyricsFor = null },
+                )
+            }
+            findLyricsFor?.let { (videoId, title, artist) ->
+                FindLyricsSheet(
+                    videoId = videoId,
+                    songTitle = title,
+                    artist = artist,
+                    sharedViewModel = sharedViewModel,
+                    onDismiss = { findLyricsFor = null },
                 )
             }
         }

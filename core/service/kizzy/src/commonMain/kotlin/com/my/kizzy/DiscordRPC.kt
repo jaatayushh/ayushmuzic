@@ -34,8 +34,8 @@ class DiscordRPC(
             smallText = song.artistName?.firstOrNull(),
             buttons =
                 listOf(
-                    "Listen on AyushMuzic" to "https://simpmusic.org/app/watch?v=${song.videoId}",
-                    "Visit AyushMuzic" to "https://github.com/maxrave-dev/AyushMuzic",
+                    "Listen on AyushMuzic" to "https://github.com/jaatayushh/ayushmuzic",
+                    "Visit AyushMuzic" to "https://github.com/jaatayushh/ayushmuzic",
                 ),
             type = Type.LISTENING,
             since = currentTime,
@@ -49,6 +49,6 @@ class DiscordRPC(
         private const val APPLICATION_ID = "1271273225120125040"
         private const val APP_NAME: String = "AyushMuzic"
         private const val APP_ICON: String =
-            "https://fra.cloud.appwrite.io/v1/storage/buckets/683f1f620010ba0fa5b1/files/69007bc8001a28a7cea8/view?project=67ec0369002bd8a96885"
+            "https://api.simpmusic.org/storage/v1/object/public/images/logo.png"
     }
 }

@@ -163,6 +163,15 @@ interface MediaPlayerInterface {
     var crossfadeSuppressed: Boolean
 
     /**
+     * Holds crossfade off while the sleep timer waits for the end of the track playing: a fade would
+     * bring the next one in, for up to 45 seconds with AutoMix, ahead of the stop. A flag of its own,
+     * because Listen Together writes [crossfadeSuppressed] whenever a room opens or closes.
+     */
+    var crossfadeHeldBySleepTimer: Boolean
+        get() = false
+        set(value) {}
+
+    /**
      * `mediaId`s of the tracks that came from the album currently loaded in the queue, or empty
      * when the queue is not an album.
      *
@@ -244,6 +253,16 @@ interface MediaPlayerInterface {
      * that can only ask a live player what it sees. Called when the output list is opened.
      */
     fun refreshAudioOutputs() = Unit
+
+    /**
+     * How hard [mediaId]'s bass hits at [positionMs], 0..1, for the lyrics background's pulse (see
+     * [BassEnvelope]). 0 when this backend measures nothing (the default), or has not reached that part of
+     * the track yet. Cheap enough to ask every frame, and never starts work the caller waits on.
+     */
+    fun bassPulse(
+        mediaId: String,
+        positionMs: Long,
+    ): Float = 0f
 
     /**
      * The loudness outline of [mediaId]'s audio for the SoundCloud style's waveform: one value per

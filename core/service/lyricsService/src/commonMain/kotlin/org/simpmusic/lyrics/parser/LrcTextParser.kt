@@ -120,77 +120,40 @@ fun parseRichSyncLyrics(data: String): Lyrics {
 }
 
 /**
- * Parse TTML (Timed Text Markup Language) lyrics from BetterLyrics.
+ * Parse TTML (Timed Text Markup Language) lyrics from BetterLyrics and lrc.red.
  * Supports both line-synced and word-by-word synced lyrics.
  *
  * TTML format: `<p begin="M:SS.mmm" end="M:SS.mmm">` contains `<span begin="..." end="...">word</span>`
- * If spans with timing exist → word-by-word (RICH_SYNCED)
+ * If spans with timing exist → word-by-word (RICH_SYNCED). Spans with nothing between them are the
+ * syllables of one word and are joined, see [toRichSyncWords].
  * If no spans → line-synced (LINE_SYNCED)
  */
 fun parseTtmlLyrics(data: String): Lyrics {
     val linesLyrics = ArrayList<Lyrics.LyricsX.Line>()
     var hasWordTiming = false
 
-    // Clean data: remove translation / romanization / phonetic div blocks
-    val cleanData =
-        data
-            .replace(Regex("""<div\s[^>]*ttm:role=["']x-(roman|translation|phonetic)["'][^>]*>[\s\S]*?</div>""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""<div\s[^>]*xml:lang=["'][a-zA-Z0-9_-]+-Latn["'][^>]*>[\s\S]*?</div>""", RegexOption.IGNORE_CASE), "")
+    // Match each <p ...>...</p> element (use [\s\S] instead of . with DOT_MATCHES_ALL)
+    val pRegex = Regex("""<p\s[^>]*begin="([^"]+)"[^>]*end="([^"]+)"[^>]*>([\s\S]*?)</p>""")
+    // Match each <span ...>word</span> element
+    val spanRegex = Regex("""<span\s[^>]*begin="([^"]+)"[^>]*end="([^"]+)"[^>]*>(.*?)</span>""")
 
-    // Match each <p ...>...</p> element
-    val pRegex = Regex("""<p\s([^>]*)begin="([^"]+)"[^>]*end="([^"]+)"([^>]*)>([\s\S]*?)</p>""", RegexOption.IGNORE_CASE)
-    // Match leaf <span ...>word</span> elements that do not contain other tags
-    val leafSpanRegex = Regex("""<span\s([^>]*)begin="([^"]+)"[^>]*end="([^"]+)"([^>]*)>([^<]+)</span>""", RegexOption.IGNORE_CASE)
+    for (pMatch in pRegex.findAll(data)) {
+        val lineBegin = parseTtmlTime(pMatch.groupValues[1])
+        val lineEnd = parseTtmlTime(pMatch.groupValues[2])
+        val innerContent = pMatch.groupValues[3]
 
-    for (pMatch in pRegex.findAll(cleanData)) {
-        val pAttrs = (pMatch.groupValues[1] + " " + pMatch.groupValues[4]).lowercase()
-        // Skip romanized, translated, or phonetic companion lines
-        if (pAttrs.contains("""ttm:role="x-roman"""") || pAttrs.contains("""ttm:role='x-roman'""") ||
-            pAttrs.contains("""ttm:role="x-translation"""") || pAttrs.contains("""ttm:role='x-translation'""") ||
-            pAttrs.contains("""ttm:role="x-phonetic"""") || pAttrs.contains("""ttm:role='x-phonetic'""") ||
-            (pAttrs.contains("xml:lang") && pAttrs.contains("-latn"))
-        ) {
-            continue
-        }
+        val spans = spanRegex.findAll(innerContent).toList()
 
-        val lineBegin = parseTtmlTime(pMatch.groupValues[2])
-        val lineEnd = parseTtmlTime(pMatch.groupValues[3])
-        var innerContent = pMatch.groupValues[5]
-
-        // Strip ruby rt annotations (<rt>...</rt>)
-        innerContent = innerContent.replace(Regex("""<rt[^>]*>[\s\S]*?</rt>""", RegexOption.IGNORE_CASE), "")
-
-        // Strip inline romanization, translation, or phonetic spans so they never mix into primary words
-        innerContent =
-            innerContent
-                .replace(Regex("""<span\s[^>]*ttm:role=["']x-(roman|translation|phonetic)["'][^>]*>[\s\S]*?</span>""", RegexOption.IGNORE_CASE), "")
-                .replace(Regex("""<span\s[^>]*xml:lang=["'][a-zA-Z0-9_-]+-Latn["'][^>]*>[\s\S]*?</span>""", RegexOption.IGNORE_CASE), "")
-
-        val leafSpans = leafSpanRegex.findAll(innerContent).toList()
-
-        // Extract valid leaf words
-        val validWords = mutableListOf<Pair<Long, String>>()
-        for (span in leafSpans) {
-            val spanAttrs = (span.groupValues[1] + " " + span.groupValues[4]).lowercase()
-            if (spanAttrs.contains("""ttm:role="x-""") || spanAttrs.contains("""ttm:role='x-""") || spanAttrs.contains("-latn")) {
-                continue
-            }
-            val text = decodeHtmlEntities(span.groupValues[5].replace(Regex("<[^>]*>"), "")).trim()
-            if (text.isNotEmpty()) {
-                val spanBegin = parseTtmlTime(span.groupValues[2])
-                validWords.add(spanBegin to text)
-            }
-        }
-
-        if (validWords.isNotEmpty()) {
+        if (spans.isNotEmpty()) {
             hasWordTiming = true
             // Build word-by-word content with <MM:SS.mm> timing format for rich sync
-            val wordParts = StringBuilder()
-            for ((spanBegin, word) in validWords) {
-                val beginFormatted = formatMsToLrc(spanBegin)
-                wordParts.append("<$beginFormatted>$word ")
-            }
-            val words = wordParts.toString().trimEnd()
+            val words =
+                spans
+                    .mapIndexed { index, span ->
+                        val next = spans.getOrNull(index + 1)
+                        val joined = next != null && next.range.first == span.range.last + 1
+                        TimedPiece(parseTtmlTime(span.groupValues[1]), span.groupValues[3] + if (joined) "" else " ")
+                    }.toRichSyncWords()
             if (words.isNotBlank()) {
                 linesLyrics.add(
                     Lyrics.LyricsX.Line(
@@ -202,8 +165,8 @@ fun parseTtmlLyrics(data: String): Lyrics {
                 )
             }
         } else {
-            // No leaf spans — extract plain text (strip any remaining tags)
-            val plainText = decodeHtmlEntities(innerContent.replace(Regex("<[^>]*>"), "")).trim()
+            // No spans — extract plain text (strip any remaining tags)
+            val plainText = innerContent.replace(Regex("<[^>]*>"), "").trim()
             if (plainText.isNotBlank()) {
                 linesLyrics.add(
                     Lyrics.LyricsX.Line(
@@ -268,7 +231,7 @@ private fun parseMillisPart(part: String?): Long {
     }
 }
 
-private fun formatMsToLrc(ms: Long): String {
+internal fun formatMsToLrc(ms: Long): String {
     val minutes = ms / 60_000L
     val seconds = (ms % 60_000L) / 1000L
     val centis = (ms % 1000L) / 10L

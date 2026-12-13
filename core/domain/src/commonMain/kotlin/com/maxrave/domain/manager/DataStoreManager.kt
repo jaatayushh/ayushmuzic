@@ -1,6 +1,7 @@
 package com.maxrave.domain.manager
 
 import com.maxrave.domain.data.model.discord.DiscordSession
+import com.maxrave.domain.data.model.lyrics.LyricsSourceSetting
 import com.maxrave.domain.data.model.network.ProxyConfiguration
 import com.maxrave.domain.data.player.EightDDirection
 import com.maxrave.domain.data.player.ReverbPreset
@@ -135,9 +136,15 @@ interface DataStoreManager {
 
     suspend fun setEnableTranslateLyric(enable: Boolean)
 
-    val lyricsProvider: Flow<String>
+    /** Every lyrics source in the order the user wants them asked. Emits only when the list changes. */
+    val lyricsSources: Flow<List<LyricsSourceSetting>>
 
-    suspend fun setLyricsProvider(provider: String)
+    suspend fun setLyricsSources(sources: List<LyricsSourceSetting>)
+
+    /** Keep asking further sources when one has lyrics without word times. */
+    val preferWordSyncedLyrics: Flow<Boolean>
+
+    suspend fun setPreferWordSyncedLyrics(prefer: Boolean)
 
     val translationLanguage: Flow<String>
 
@@ -160,6 +167,29 @@ interface DataStoreManager {
     val radioAudioOnly: Flow<String>
 
     suspend fun setRadioAudioOnly(audioOnly: Boolean)
+
+    /**
+     * Whether radios and the queue Endless queue extends skip songs by channels on AiSList.
+     * Scoped like [radioAudioOnly]: a playlist or album the user picked plays what it contains.
+     */
+    val skipAiArtists: Flow<String>
+
+    suspend fun setSkipAiArtists(skip: Boolean)
+
+    /** Move on when a song disliked on YouTube comes up by itself. Off by default. */
+    val skipDislikedSongs: Flow<Boolean>
+
+    suspend fun setSkipDislikedSongs(skip: Boolean)
+
+    /** Pause at volume zero, and play again when the volume comes back. Off by default. */
+    val pauseWhenMuted: Flow<Boolean>
+
+    suspend fun setPauseWhenMuted(pause: Boolean)
+
+    /** Start podcasts and long tracks where they stopped. On by default. */
+    val resumeLongTracks: Flow<Boolean>
+
+    suspend fun setResumeLongTracks(resume: Boolean)
 
     val playerVolume: Flow<Float>
 
@@ -530,7 +560,7 @@ interface DataStoreManager {
 
     suspend fun setEnableLiquidGlass(enable: Boolean)
 
-    /** One of [THEME_MODE_SYSTEM], [THEME_MODE_DARK], [THEME_MODE_LIGHT]. */
+    /** One of [THEME_MODE_SYSTEM], [THEME_MODE_DARK], [THEME_MODE_LIGHT], [THEME_MODE_AMOLED]. */
     val themeMode: Flow<String>
 
     suspend fun setThemeMode(mode: String)
@@ -622,6 +652,21 @@ interface DataStoreManager {
 
     suspend fun setLastfmScrobbleEnabled(enabled: Boolean)
 
+    /** ListenBrainz user token, pasted from listenbrainz.org/settings. Valid until the user resets it there. */
+    val listenBrainzToken: Flow<String>
+
+    /** The ListenBrainz username the token belongs to, kept only so settings can show it. */
+    val listenBrainzUsername: Flow<String>
+
+    suspend fun setListenBrainzSession(
+        token: String,
+        username: String,
+    )
+
+    val listenBrainzScrobbleEnabled: Flow<String>
+
+    suspend fun setListenBrainzScrobbleEnabled(enabled: Boolean)
+
     val localTrackingEnabled: Flow<String>
 
     suspend fun setLocalTrackingEnabled(enabled: Boolean)
@@ -654,9 +699,6 @@ interface DataStoreManager {
 
     companion object Values {
         const val SIMPMUSIC = "simpmusic"
-        const val YOUTUBE = "youtube"
-        const val LRCLIB = "lrclib"
-        const val BETTER_LYRICS = "better_lyrics"
 
         const val FDROID = "fdroid"
         const val GITHUB_FOSS_NIGHTLY = "github_foss_nightly"
@@ -672,6 +714,9 @@ interface DataStoreManager {
         const val THEME_MODE_SYSTEM = "SYSTEM"
         const val THEME_MODE_DARK = "DARK"
         const val THEME_MODE_LIGHT = "LIGHT"
+
+        /** Dark with a pure black page and surface, for OLED screens. */
+        const val THEME_MODE_AMOLED = "AMOLED"
 
         const val THEME_COLOR_DEFAULT = "DEFAULT"
         const val THEME_COLOR_WALLPAPER = "WALLPAPER"
@@ -699,6 +744,30 @@ interface DataStoreManager {
         const val AI_PROVIDER_GEMINI = "gemini"
         const val AI_PROVIDER_OPENAI = "openai"
         const val AI_PROVIDER_CUSTOM_OPENAI = "custom_openai"
+
+        /** Kilo's gateway: lyrics translation works with no key, and it has a default model. */
+        const val AI_PROVIDER_KILO = "kilo"
+
+        /** Kilo's own router over its free models, the one model that needs no account. */
+        const val AI_KILO_MODEL = "kilo-auto/free"
+
+        /**
+         * OpenAI-compatible providers the AI client has a preset base URL for, as stored setting →
+         * provider name. None but [AI_PROVIDER_KILO] has a default model, so Settings asks for a model ID.
+         */
+        val AI_PROVIDER_PRESETS: Map<String, String> =
+            linkedMapOf(
+                "openrouter" to "OpenRouter",
+                "groq" to "Groq",
+                "deepseek" to "DeepSeek",
+                "mistral" to "Mistral AI",
+                "xai" to "xAI (Grok)",
+                "together" to "Together AI",
+                "fireworks" to "Fireworks AI",
+                "cerebras" to "Cerebras",
+                "anthropic" to "Anthropic",
+                AI_PROVIDER_KILO to "Kilo (free, no API key)",
+            )
 
         const val LOCAL_PLAYLIST_FILTER_OLDER_FIRST = "older_first"
         const val LOCAL_PLAYLIST_FILTER_NEWER_FIRST = "newer_first"

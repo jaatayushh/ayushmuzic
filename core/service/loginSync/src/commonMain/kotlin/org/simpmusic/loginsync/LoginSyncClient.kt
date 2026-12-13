@@ -1,6 +1,5 @@
 package org.simpmusic.loginsync
 
-import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -11,6 +10,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.firstOrNull
@@ -21,7 +21,7 @@ private const val TAG = "LoginSyncClient"
 /** The phone's end of the transport: one session at a time, from connect() to disconnect(). */
 class LoginSyncClient {
     private val http =
-        HttpClient(getEngine()) {
+        HttpClient(syncHttpEngine()) {
             expectSuccess = false
             install(HttpTimeout) {
                 connectTimeoutMillis = 4_000

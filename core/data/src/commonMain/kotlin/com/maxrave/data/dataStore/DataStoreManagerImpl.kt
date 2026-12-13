@@ -11,6 +11,9 @@ import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.SUPPORTED_LANGUAGE
 import com.maxrave.common.SponsorBlockType
 import com.maxrave.domain.data.model.discord.DiscordSession
+import com.maxrave.domain.data.model.lyrics.LyricsSource
+import com.maxrave.domain.data.model.lyrics.LyricsSourceOrder
+import com.maxrave.domain.data.model.lyrics.LyricsSourceSetting
 import com.maxrave.domain.data.model.network.ProxyConfiguration
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.domain.data.player.EightDDirection
@@ -31,6 +34,7 @@ import com.maxrave.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -399,7 +403,7 @@ internal class DataStoreManagerImpl(
 
     override val sendBackToGoogle =
         settingsDataStore.data.map { preferences ->
-            preferences[SEND_BACK_TO_GOOGLE] ?: if (preferences[LOGGED_IN] == TRUE) TRUE else FALSE
+            preferences[SEND_BACK_TO_GOOGLE] ?: FALSE
         }
 
     override suspend fun setSendBackToGoogle(send: Boolean) {
@@ -483,15 +487,35 @@ internal class DataStoreManagerImpl(
         }
     }
 
-    override val lyricsProvider =
-        settingsDataStore.data.map { preferences ->
-            preferences[LYRICS_PROVIDER] ?: SIMPMUSIC
-        }
+    // Every write to the settings file re-emits it (the playback position does every few seconds), and a new
+    // list makes the app ask for the playing song's lyrics again, hence distinctUntilChanged.
+    override val lyricsSources: Flow<List<LyricsSourceSetting>> =
+        settingsDataStore.data
+            .map { preferences ->
+                LyricsSourceOrder.read(
+                    stored = preferences[LYRICS_SOURCES],
+                    mainProvider = preferences[LYRICS_PROVIDER] ?: SIMPMUSIC,
+                    spotifyOn = preferences[SPOTIFY_LYRICS] == TRUE,
+                )
+            }.distinctUntilChanged()
 
-    override suspend fun setLyricsProvider(provider: String) {
+    override suspend fun setLyricsSources(sources: List<LyricsSourceSetting>) {
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
-                settings[LYRICS_PROVIDER] = provider
+                settings[LYRICS_SOURCES] = LyricsSourceOrder.write(sources)
+                LyricsSourceOrder.mainProvider(sources)?.let { settings[LYRICS_PROVIDER] = it }
+                sources.firstOrNull { it.source == LyricsSource.SPOTIFY }?.let { settings[SPOTIFY_LYRICS] = if (it.enabled) TRUE else FALSE }
+            }
+        }
+    }
+
+    override val preferWordSyncedLyrics: Flow<Boolean> =
+        settingsDataStore.data.map { preferences -> preferences[LYRICS_PREFER_WORD_SYNC] == TRUE }.distinctUntilChanged()
+
+    override suspend fun setPreferWordSyncedLyrics(prefer: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[LYRICS_PREFER_WORD_SYNC] = if (prefer) TRUE else FALSE
             }
         }
     }
@@ -556,6 +580,52 @@ internal class DataStoreManagerImpl(
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
                 settings[RADIO_AUDIO_ONLY] = if (audioOnly) TRUE else FALSE
+            }
+        }
+    }
+
+    override val skipAiArtists =
+        settingsDataStore.data.map { preferences ->
+            preferences[SKIP_AI_ARTISTS] ?: FALSE
+        }
+
+    override suspend fun setSkipAiArtists(skip: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[SKIP_AI_ARTISTS] = if (skip) TRUE else FALSE
+            }
+        }
+    }
+
+    override val skipDislikedSongs: Flow<Boolean> =
+        settingsDataStore.data.map { preferences -> preferences[SKIP_DISLIKED_SONGS] == TRUE }.distinctUntilChanged()
+
+    override suspend fun setSkipDislikedSongs(skip: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[SKIP_DISLIKED_SONGS] = if (skip) TRUE else FALSE
+            }
+        }
+    }
+
+    override val pauseWhenMuted: Flow<Boolean> =
+        settingsDataStore.data.map { preferences -> preferences[PAUSE_WHEN_MUTED] == TRUE }.distinctUntilChanged()
+
+    override suspend fun setPauseWhenMuted(pause: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[PAUSE_WHEN_MUTED] = if (pause) TRUE else FALSE
+            }
+        }
+    }
+
+    override val resumeLongTracks: Flow<Boolean> =
+        settingsDataStore.data.map { preferences -> preferences[RESUME_LONG_TRACKS] != FALSE }.distinctUntilChanged()
+
+    override suspend fun setResumeLongTracks(resume: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[RESUME_LONG_TRACKS] = if (resume) TRUE else FALSE
             }
         }
     }
@@ -794,7 +864,7 @@ internal class DataStoreManagerImpl(
 
     override val syncFollowToYouTube: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[SYNC_FOLLOW_TO_YOUTUBE] ?: if (preferences[LOGGED_IN] == TRUE) TRUE else FALSE
+            preferences[SYNC_FOLLOW_TO_YOUTUBE] ?: FALSE
         }
 
     override suspend fun setSyncFollowToYouTube(enabled: Boolean) {
@@ -1004,7 +1074,7 @@ internal class DataStoreManagerImpl(
 
     override val nowPlayingStyle =
         settingsDataStore.data.map { preferences ->
-            preferences[NOW_PLAYING_STYLE] ?: DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC
+            preferences[NOW_PLAYING_STYLE] ?: DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY
         }
 
     override suspend fun setNowPlayingStyle(style: String) {
@@ -1017,7 +1087,7 @@ internal class DataStoreManagerImpl(
 
     override val lyricsStyle =
         settingsDataStore.data.map { preferences ->
-            preferences[LYRICS_STYLE] ?: DataStoreManager.LYRICS_STYLE_APPLE_MUSIC
+            preferences[LYRICS_STYLE] ?: DataStoreManager.LYRICS_STYLE_CLASSIC
         }
 
     override suspend fun setLyricsStyle(style: String) {
@@ -1452,7 +1522,7 @@ internal class DataStoreManagerImpl(
 
     override val crossfadeEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[CROSSFADE_ENABLED] ?: TRUE
+            preferences[CROSSFADE_ENABLED] ?: FALSE
         }
 
     override suspend fun setCrossfadeEnabled(enabled: Boolean) {
@@ -1471,7 +1541,7 @@ internal class DataStoreManagerImpl(
 
     override val crossfadeDuration: Flow<Int> =
         settingsDataStore.data.map { preferences ->
-            preferences[CROSSFADE_DURATION] ?: DataStoreManager.CROSSFADE_DURATION_AUTO
+            preferences[CROSSFADE_DURATION] ?: 5000
         }
 
     override suspend fun setCrossfadeDuration(duration: Int) {
@@ -1660,11 +1730,15 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    // One instance: MiniPlayer collects this on every recomposition, and a new Flow each time
+    // restarted its DataStore collector at every progress tick.
+    private val _enableLiquidGlass =
+        settingsDataStore.data.map { preferences ->
+            preferences[LIQUID_GLASS] ?: FALSE
+        }
+
     override val enableLiquidGlass: Flow<String>
-        get() =
-            settingsDataStore.data.map { preferences ->
-                preferences[LIQUID_GLASS] ?: FALSE
-            }
+        get() = _enableLiquidGlass
 
     override suspend fun setEnableLiquidGlass(enable: Boolean) {
         withContext(Dispatchers.IO) {
@@ -1801,9 +1875,46 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val listenBrainzToken: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[LISTENBRAINZ_TOKEN] ?: ""
+        }
+
+    override val listenBrainzUsername: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[LISTENBRAINZ_USERNAME] ?: ""
+        }
+
+    /** Written as a pair in one edit, like [setLastfmSession]; an empty token clears both. */
+    override suspend fun setListenBrainzSession(
+        token: String,
+        username: String,
+    ) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[LISTENBRAINZ_TOKEN] = token
+                settings[LISTENBRAINZ_USERNAME] = if (token.isEmpty()) "" else username
+            }
+        }
+        Logger.i("Auth", if (token.isEmpty()) "ListenBrainz: token cleared" else "ListenBrainz: token saved")
+    }
+
+    override val listenBrainzScrobbleEnabled: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[LISTENBRAINZ_SCROBBLE_ENABLED] ?: TRUE
+        }
+
+    override suspend fun setListenBrainzScrobbleEnabled(enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[LISTENBRAINZ_SCROBBLE_ENABLED] = if (enabled) TRUE else FALSE
+            }
+        }
+    }
+
     override val localTrackingEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[LOCAL_TRACKING_ENABLED] ?: TRUE
+            preferences[LOCAL_TRACKING_ENABLED] ?: FALSE
         }
 
     override suspend fun setLocalTrackingEnabled(enabled: Boolean) {
@@ -1915,6 +2026,8 @@ internal class DataStoreManagerImpl(
         val SMART_DOWNLOADS_COUNT = intPreferencesKey("smart_downloads_count")
         val SMART_DOWNLOADS_LAST_RUN = longPreferencesKey("smart_downloads_last_run")
         val LYRICS_PROVIDER = stringPreferencesKey("lyrics_provider")
+        val LYRICS_SOURCES = stringPreferencesKey("lyrics_sources")
+        val LYRICS_PREFER_WORD_SYNC = stringPreferencesKey("lyrics_prefer_word_sync")
         val TRANSLATION_LANGUAGE = stringPreferencesKey("translation_language")
         val USE_TRANSLATION_LANGUAGE = stringPreferencesKey("use_translation_language")
 
@@ -1923,6 +2036,10 @@ internal class DataStoreManagerImpl(
         val WATCH_VIDEO_INSTEAD_OF_PLAYING_AUDIO =
             stringPreferencesKey("watch_video_instead_of_playing_audio")
         val RADIO_AUDIO_ONLY = stringPreferencesKey("radio_audio_only")
+        val SKIP_AI_ARTISTS = stringPreferencesKey("skip_ai_artists")
+        val SKIP_DISLIKED_SONGS = stringPreferencesKey("skip_disliked_songs")
+        val PAUSE_WHEN_MUTED = stringPreferencesKey("pause_when_muted")
+        val RESUME_LONG_TRACKS = stringPreferencesKey("resume_long_tracks")
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
         val PLAYER_VOLUME = floatPreferencesKey("player_volume")
         val SPDC = stringPreferencesKey("sp_dc")
@@ -2009,6 +2126,10 @@ internal class DataStoreManagerImpl(
         val LASTFM_USERNAME = stringPreferencesKey("lastfm_username")
         val LASTFM_SCROBBLE_ENABLED = stringPreferencesKey("lastfm_scrobble_enabled")
 
+        val LISTENBRAINZ_TOKEN = stringPreferencesKey("listenbrainz_token")
+        val LISTENBRAINZ_USERNAME = stringPreferencesKey("listenbrainz_username")
+        val LISTENBRAINZ_SCROBBLE_ENABLED = stringPreferencesKey("listenbrainz_scrobble_enabled")
+
         val LOCAL_TRACKING_ENABLED = stringPreferencesKey("local_tracking_enabled")
 
         val BLOG_NOTIFICATION_ENABLED = stringPreferencesKey("blog_notification_enabled")
@@ -2022,3 +2143,11 @@ internal class DataStoreManagerImpl(
 }
 
 expect fun createDataStoreInstance(): DataStore<Preferences>
+
+/**
+ * A preferences file of its own beside the settings file, for state that belongs to this install
+ * only: backups copy the settings file, never these. [name] is the file name without
+ * `.preferences_pb`. DataStore allows one instance per file, so each name is created once, by a
+ * Koin single.
+ */
+expect fun createLocalDataStore(name: String): DataStore<Preferences>

@@ -41,6 +41,7 @@ import io.ktor.client.plugins.HttpRedirect
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.compression.ContentEncoding
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.contentnegotiation.exclude
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.plugins.logging.DEFAULT
 import io.ktor.client.plugins.logging.LogLevel
@@ -423,6 +424,17 @@ class Ytmusic {
             parameter("prettyPrint", false)
         }
 
+    internal suspend fun nativePlayer(client: YouTubeClient, videoId: String, visitor: String?, cpn: String) =
+        httpClient.post("https://www.youtube.com/youtubei/v1/player") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.UserAgent, client.userAgent)
+            header("X-YouTube-Client-Name", client.xClientName.toString())
+            header("X-YouTube-Client-Version", client.clientVersion)
+            setBody(PlayerBody(context = client.toContext(locale, visitor), videoId = videoId,
+                playlistId = null, cpn = cpn, playbackContext = PlayerBody.PlaybackContext()))
+            parameter("prettyPrint", false)
+        }
+
     suspend fun noLogInPlayer(
         videoId: String,
         cookie: String,
@@ -732,6 +744,12 @@ class Ytmusic {
             "https://raw.githubusercontent.com/f-droid/fdroiddata/master/metadata/com.maxrave.simpmusic.yml",
         )
 
+    /** AiSList's high-confidence list of AI channels, one `@handle` per line (CC BY-NC 4.0). */
+    suspend fun aiArtistBlocklist() =
+        httpClient.get(
+            "https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist.txt",
+        )
+
     suspend fun playlist(playlistId: String) =
         httpClient.post("browse") {
             ytClient(WEB_REMIX, !cookie.isNullOrEmpty())
@@ -794,6 +812,24 @@ class Ytmusic {
                 ),
             )
         }
+    }
+
+    /**
+     * YouTube Music's radio builder page. ANDROID_MUSIC gets the multi-seed form with its tuning page
+     * but refuses the web cookie (HTTP 400); WEB_REMIX takes the cookie but answers with the older
+     * one-artist dialog. Unlike [browse], whether the cookie goes along is the caller's choice.
+     */
+    suspend fun radioBuilder(
+        client: YouTubeClient,
+        setLogin: Boolean,
+    ) = httpClient.post("browse") {
+        ytClient(client, setLogin, isUsingReferer = false)
+        setBody(
+            BrowseBody(
+                context = client.toContext(locale, visitorData),
+                browseId = "FEmusic_radio_builder",
+            ),
+        )
     }
 
     suspend fun nextCustom(
@@ -1359,14 +1395,14 @@ class Ytmusic {
         return try {
             val response =
                 httpClient.get(url) {
-                    header("Range", "bytes=0-")
+                    header("Range", "bytes=0-1024")
                     header("User-Agent", YouTubeClient.USER_AGENT_WEB)
                 }
             response.status.value in 400..499
         } catch (e: ClientRequestException) {
             e.response.status.value in 400..499
         } catch (e: Exception) {
-            Logger.w(TAG, "is403Url check failed for $url: ${e.message}")
+            e.printStackTrace()
             true
         }
     }
@@ -1386,18 +1422,30 @@ class Ytmusic {
         token: String,
         query: String,
     ) = httpClient.get(TIDAL_SEARCH_URL) {
-        header("Authorization", "Bearer $token")
+        // The web player's headers, as in the owner's working curl. Accept-Encoding is left to the
+        // ContentEncoding plugin (br, gzip, deflate): asking for zstd by hand would get a body it cannot decode.
+        // ContentNegotiation adds an Accept for every converter it has (protobuf, xml); this asks for JSON only.
+        exclude(ContentType.Application.ProtoBuf, ContentType.Text.Xml)
         header("Accept", "application/json")
-        header("Referer", "https://tidal.com/")
-        userAgent("Mozilla/5.0 (X11; Linux x86_64; rv:144.0) Gecko/20100101 Firefox/144.0")
+        header("Accept-Language", "vi,en-US;q=0.9,en;q=0.8")
+        userAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0")
+        header("Authorization", "Bearer $token")
+        header("x-tidal-client-version", "2026.11.19")
+        header("x-tidal-token", tidalClientId)
+        // The web player's own parameters, in its order. Since about 2026-11-20 Tidal answers the old set
+        // (query, types=TRACKS, limit=5, countryCode, ...) with an empty 429 from CloudFront whatever the
+        // headers or token, while this set answers 200 with the same audioAnalysisAttributes.
+        parameter("includeContributors", true)
+        parameter("includeDidYouMean", true)
+        parameter("includeUserPlaylists", true)
+        // Picked at random each time: one fixed query string is what started getting 429s.
+        parameter("limit", listOf(4, 6, 8, 10).random())
         parameter("query", query)
+        parameter("supportsUserData", true)
         parameter("types", "TRACKS")
-        parameter("limit", 5)
         parameter("countryCode", "US")
         parameter("locale", "en_US")
         parameter("deviceType", "BROWSER")
-        parameter("includeContributors", true)
-        parameter("supportsUserData", true)
     }
 
     /**

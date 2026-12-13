@@ -5,6 +5,9 @@ import com.maxrave.data.extension.getFullDataFromDB
 import com.maxrave.data.mapping.toListTrack
 import com.maxrave.data.mapping.toTrack
 import com.maxrave.data.mapping.toYouTubeWatchEndpoint
+import com.maxrave.data.radio.AiArtistFilter
+import com.maxrave.data.radio.withoutBlocked
+import com.maxrave.data.radio.withoutBlockedTracks
 import com.maxrave.data.parser.parseLibraryPlaylist
 import com.maxrave.data.parser.parseNextLibraryPlaylist
 import com.maxrave.data.parser.parsePlaylistData
@@ -22,6 +25,7 @@ import com.maxrave.domain.data.type.ChartItem
 import com.maxrave.domain.data.type.PlaylistType
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.BlockedContentRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.isRadioMix
@@ -50,6 +54,8 @@ internal class PlaylistRepositoryImpl(
     private val dataStoreManager: DataStoreManager,
     private val localDataSource: LocalDataSource,
     private val youTube: YouTube,
+    private val aiArtistFilter: AiArtistFilter,
+    private val blockedContentRepository: BlockedContentRepository,
 ) : PlaylistRepository {
     override fun getAllPlaylists(limit: Int): Flow<List<PlaylistEntity>> =
         flow {
@@ -137,73 +143,89 @@ internal class PlaylistRepositoryImpl(
         originalTrack: SongEntity?,
         artist: ArtistEntity?,
     ): Flow<Resource<Pair<PlaylistBrowse, String?>>> =
-        if (radioId.isRadioMix()) {
-            getRDATRadioData(radioId, viewString)
-        } else {
-            flow {
-                runCatching {
-                    youTube
-                        .next(endpoint = WatchEndpoint(playlistId = radioId))
-                        .onSuccess { next ->
-                            Logger.w("Radio", "Title: ${next.title}")
-                            val data: ArrayList<SongItem> = arrayListOf()
-                            data.addAll(next.items)
-                            var continuation = next.continuation
-                            Logger.w("Radio", "data: ${data.size}")
-                            var count = 0
-                            while (continuation != null && count < 3) {
-                                youTube
-                                    .next(
-                                        endpoint = WatchEndpoint(playlistId = radioId),
-                                        continuation = continuation,
-                                    ).onSuccess { nextContinue ->
-                                        data.addAll(nextContinue.items)
-                                        continuation = nextContinue.continuation
-                                        if (data.size >= 50) {
-                                            count = 3
-                                        }
-                                        Logger.w("Radio", "data: ${data.size}")
-                                        count++
-                                    }.onFailure {
+        flow {
+            // A radio builder radio of genres alone (`RDATG…E`) has no browse page: its VL id
+            // answers with no tracks, while /next plays it. Such an id falls through to /next.
+            if (radioId.isRadioMix()) {
+                val browsed = getRDATRadioData(radioId, viewString).firstOrNull()
+                val page = browsed?.data
+                if (browsed is Resource.Success && page != null && page.first.tracks.isNotEmpty()) {
+                    val tracks =
+                        aiArtistFilter
+                            .skipAiArtists(page.first.tracks) { track -> track.artists.orEmpty().map { it.name } }
+                            .withoutBlockedTracks(blockedContentRepository.blocked.first())
+                    emit(Resource.Success(page.copy(first = page.first.copy(tracks = tracks))))
+                    return@flow
+                }
+            }
+            runCatching {
+                youTube
+                    .next(endpoint = WatchEndpoint(playlistId = radioId))
+                    .onSuccess { next ->
+                        Logger.w("Radio", "Title: ${next.title}")
+                        val data: ArrayList<SongItem> = arrayListOf()
+                        data.addAll(next.items)
+                        var continuation = next.continuation
+                        Logger.w("Radio", "data: ${data.size}")
+                        var count = 0
+                        while (continuation != null && count < 3) {
+                            youTube
+                                .next(
+                                    endpoint = WatchEndpoint(playlistId = radioId),
+                                    continuation = continuation,
+                                ).onSuccess { nextContinue ->
+                                    data.addAll(nextContinue.items)
+                                    continuation = nextContinue.continuation
+                                    if (data.size >= 50) {
                                         count = 3
                                     }
-                            }
-                            val listTrackResult = data.toListTrack()
-                            if (originalTrack != null) {
-                                listTrackResult.add(0, originalTrack.toTrack())
-                            }
-                            Logger.w("Repository", "data: ${data.size}")
-                            val playlistBrowse =
-                                PlaylistBrowse(
-                                    author = Author(id = "", name = "YouTube Music"),
-                                    description =
-                                    defaultDescription,
-                                    duration = "",
-                                    durationSeconds = 0,
-                                    id = radioId,
-                                    privacy = "PRIVATE",
-                                    thumbnails =
-                                        listOf(
-                                            Thumbnail(
-                                                544,
-                                                originalTrack?.thumbnails ?: artist?.thumbnails ?: "",
-                                                544,
-                                            ),
-                                        ),
-                                    title = "${originalTrack?.title ?: artist?.name} $radioString",
-                                    trackCount = listTrackResult.size,
-                                    tracks = listTrackResult,
-                                    year = now().year.toString(),
-                                )
-                            Logger.w("Repository", "playlistBrowse: $playlistBrowse")
-                            emit(Resource.Success<Pair<PlaylistBrowse, String?>>(Pair(playlistBrowse, continuation)))
-                        }.onFailure { exception ->
-                            exception.printStackTrace()
-                            emit(Resource.Error<Pair<PlaylistBrowse, String?>>(exception.message.toString()))
+                                    Logger.w("Radio", "data: ${data.size}")
+                                    count++
+                                }.onFailure {
+                                    count = 3
+                                }
                         }
-                }
-            }.flowOn(Dispatchers.IO)
-        }
+                        // The seed track is added after this, so a radio started from an AI or blocked song keeps it.
+                        val listTrackResult =
+                            aiArtistFilter
+                                .skipAiArtists(data.toList()) { song -> song.artists.map { it.name } }
+                                .withoutBlocked(blockedContentRepository.blocked.first())
+                                .toListTrack()
+                        if (originalTrack != null) {
+                            listTrackResult.add(0, originalTrack.toTrack())
+                        }
+                        Logger.w("Repository", "data: ${data.size}")
+                        val playlistBrowse =
+                            PlaylistBrowse(
+                                author = Author(id = "", name = "YouTube Music"),
+                                description =
+                                defaultDescription,
+                                duration = "",
+                                durationSeconds = 0,
+                                id = radioId,
+                                privacy = "PRIVATE",
+                                thumbnails =
+                                    listOf(
+                                        Thumbnail(
+                                            544,
+                                            originalTrack?.thumbnails ?: artist?.thumbnails
+                                                ?: listTrackResult.firstOrNull()?.thumbnails?.lastOrNull()?.url ?: "",
+                                            544,
+                                        ),
+                                    ),
+                                title = listOfNotNull(originalTrack?.title ?: artist?.name, radioString).joinToString(" "),
+                                trackCount = listTrackResult.size,
+                                tracks = listTrackResult,
+                                year = now().year.toString(),
+                            )
+                        Logger.w("Repository", "playlistBrowse: $playlistBrowse")
+                        emit(Resource.Success<Pair<PlaylistBrowse, String?>>(Pair(playlistBrowse, continuation)))
+                    }.onFailure { exception ->
+                        exception.printStackTrace()
+                        emit(Resource.Error<Pair<PlaylistBrowse, String?>>(exception.message.toString()))
+                    }
+            }
+        }.flowOn(Dispatchers.IO)
 
     override fun getRDATRadioData(
         radioId: String,
@@ -674,8 +696,9 @@ internal class PlaylistRepositoryImpl(
                 }
         }.flowOn(Dispatchers.IO)
 
-    override fun getMixedForYou(): Flow<List<PlaylistsResult>?> =
-        flow {
+    override fun getMixedForYou(): Flow<Resource<List<PlaylistsResult>>> =
+        // Typed here: through .flowOn the declared return type does not reach the builder's inference.
+        flow<Resource<List<PlaylistsResult>>> {
             youTube
                 .getMixedForYou()
                 .onSuccess { data ->
@@ -696,7 +719,7 @@ internal class PlaylistRepositoryImpl(
                     val listItem = mutableListOf<PlaylistsResult>()
                     if (input.isNullOrEmpty()) {
                         Logger.w("Mixed For You", "No playlists found")
-                        emit(null)
+                        emit(Resource.Success(emptyList()))
                         return@onSuccess
                     }
                     listItem.addAll(
@@ -733,11 +756,11 @@ internal class PlaylistRepositoryImpl(
                                 continuation = null
                             }
                     }
-                    if (listItem.isNotEmpty()) {
-                        emit(listItem)
-                    } else {
-                        emit(null)
-                    }
+                    emit(Resource.Success(listItem))
+                }.onFailure { e ->
+                    // A failed request (a 401, #2944) used to end the flow without emitting, leaving the screen on Loading.
+                    Logger.e("Mixed For You", "Error: ${e.message}")
+                    emit(Resource.Error(e.message.toString()))
                 }
         }.flowOn(Dispatchers.IO)
 

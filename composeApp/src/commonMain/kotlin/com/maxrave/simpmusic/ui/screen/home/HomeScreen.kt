@@ -107,6 +107,7 @@ import com.kmpalette.rememberDominantColorState
 import com.maxrave.common.CHART_SUPPORTED_COUNTRY
 import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.intent.GenericIntent
@@ -649,11 +650,15 @@ fun HomeScreen(
         }
     }
     promoBanner?.takeIf { it == promoClearFor && !promoBlocked }?.let { banner ->
-        LaunchedEffect(banner.id) { Logger.i("Promo", "On screen: ${banner.id}") }
+        LaunchedEffect(banner.id) {
+            Logger.i("Promo", "On screen: ${banner.id}")
+            Telemetry.event("promo", "id" to banner.id, "action" to "shown")
+        }
         PromoBanner(
             banner = banner,
             onOpen = {
                 Logger.i("Promo", "Opened ${banner.id}: ${banner.link}")
+                Telemetry.event("promo", "id" to banner.id, "action" to "opened")
                 promoBanner = null
                 sharedViewModel.markPromoShown(banner.id)
                 val link = banner.link
@@ -674,6 +679,7 @@ fun HomeScreen(
             },
             onClose = {
                 Logger.i("Promo", "Closed ${banner.id}")
+                Telemetry.event("promo", "id" to banner.id, "action" to "closed")
                 promoBanner = null
                 sharedViewModel.markPromoShown(banner.id)
             },
@@ -895,88 +901,90 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        items(newRelease, key = { it.hashCode() }) {
-                            AnimatedVisibility(
-                                visible = newRelease.isNotEmpty(),
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .padding(horizontal = 15.dp),
+                        if (homeListState == ListState.PAGINATION_EXHAUST) {
+                            items(newRelease, key = { it.hashCode() }) {
+                                AnimatedVisibility(
+                                    visible = newRelease.isNotEmpty(),
                                 ) {
-                                    HomeItem(
-                                        navController = navController,
-                                        data = it,
-                                    )
-                                }
-                            }
-                        }
-                        item {
-                            AnimatedVisibility(
-                                visible = moodMomentAndGenre != null,
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .padding(horizontal = 15.dp),
-                                ) {
-                                    moodMomentAndGenre?.let {
-                                        MoodMomentAndGenre(
-                                            mood = it,
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .padding(horizontal = 15.dp),
+                                    ) {
+                                        HomeItem(
                                             navController = navController,
+                                            data = it,
                                         )
                                     }
                                 }
                             }
-                        }
-                        item {
-                            Column(
-                                Modifier
-                                    .padding(vertical = 10.dp)
-                                    .padding(horizontal = 15.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                ChartTitle()
-                                Spacer(modifier = Modifier.height(5.dp))
-                                Crossfade(targetState = regionChart) {
-                                    if (it != null) {
-                                        DropdownButton(
-                                            items = CHART_SUPPORTED_COUNTRY.itemsData.toList(),
-                                            defaultSelected =
-                                                CHART_SUPPORTED_COUNTRY.itemsData.getOrNull(
-                                                    CHART_SUPPORTED_COUNTRY.items.indexOf(it),
-                                                )
-                                                    ?: CHART_SUPPORTED_COUNTRY.itemsData[1],
-                                        ) {
-                                            viewModel.exploreChart(
-                                                CHART_SUPPORTED_COUNTRY.items[
-                                                    CHART_SUPPORTED_COUNTRY.itemsData.indexOf(
-                                                        it,
-                                                    ),
-                                                ],
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(5.dp))
-                                Crossfade(
-                                    targetState = chartLoading,
-                                    label = "Chart",
-                                ) { loading ->
-                                    if (!loading) {
-                                        chart?.let {
-                                            ChartData(
-                                                chart = it,
+                            item {
+                                AnimatedVisibility(
+                                    visible = moodMomentAndGenre != null,
+                                ) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .padding(horizontal = 15.dp),
+                                    ) {
+                                        moodMomentAndGenre?.let {
+                                            MoodMomentAndGenre(
+                                                mood = it,
                                                 navController = navController,
                                             )
                                         }
-                                    } else {
-                                        CenterLoadingBox(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .height(400.dp),
-                                        )
+                                    }
+                                }
+                            }
+                            item {
+                                Column(
+                                    Modifier
+                                        .padding(vertical = 10.dp)
+                                        .padding(horizontal = 15.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    ChartTitle()
+                                    Spacer(modifier = Modifier.height(5.dp))
+                                    Crossfade(targetState = regionChart) {
+                                        if (it != null) {
+                                            DropdownButton(
+                                                items = CHART_SUPPORTED_COUNTRY.itemsData.toList(),
+                                                defaultSelected =
+                                                    CHART_SUPPORTED_COUNTRY.itemsData.getOrNull(
+                                                        CHART_SUPPORTED_COUNTRY.items.indexOf(it),
+                                                    )
+                                                        ?: CHART_SUPPORTED_COUNTRY.itemsData[1],
+                                            ) {
+                                                viewModel.exploreChart(
+                                                    CHART_SUPPORTED_COUNTRY.items[
+                                                        CHART_SUPPORTED_COUNTRY.itemsData.indexOf(
+                                                            it,
+                                                        ),
+                                                    ],
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(5.dp))
+                                    Crossfade(
+                                        targetState = chartLoading,
+                                        label = "Chart",
+                                    ) { loading ->
+                                        if (!loading) {
+                                            chart?.let {
+                                                ChartData(
+                                                    chart = it,
+                                                    navController = navController,
+                                                )
+                                            }
+                                        } else {
+                                            CenterLoadingBox(
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .height(400.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1313,17 +1321,14 @@ private fun AccountAvatar(
 // column stretched across the whole screen, so every row there is capped instead.
 private val LandscapeGridItemMaxWidth = 400.dp
 
-// A card shelf (songs, recommendations, listen again, etc.) that renders as the Hero Carousel.
-// List shelves (Quick picks with itemsPerColumn) keep their own multi-row grid look;
-// 16:9 widescreen video shelves keep their wide video cards.
+// A card shelf of songs only that leads to no page of its own ("Your daily discover"). List shelves
+// (Quick picks, Heard in Shorts) carry itemsPerColumn and keep their own look; a shelf with a More
+// page (Listen again can be all songs) keeps its cards; videos draw as wide cards, so never match.
 private fun HomeItem.isSongCardShelf(): Boolean =
-    contents.filterNotNull().let { list ->
-        list.size >= 2 && (
-            title.contains("Listen again", ignoreCase = true) ||
-            title.contains("Quick picks", ignoreCase = true) ||
-            list.any { !it.videoId.isNullOrEmpty() }
-        )
-    }
+    itemsPerColumn == null &&
+        moreEndpoint == null &&
+        contents.isNotEmpty() &&
+        contents.all { it != null && !it.videoId.isNullOrEmpty() && it.homeCardAspectRatio() == 1f }
 
 @ExperimentalFoundationApi
 @Composable
