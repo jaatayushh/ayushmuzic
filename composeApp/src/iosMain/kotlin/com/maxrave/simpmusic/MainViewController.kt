@@ -154,6 +154,11 @@ private fun showPlayerToast(type: ToastType) {
 // As Android's crashlytics pushPlayerError: the stack trace when the player gave one; otherwise the old
 // message, so those issues keep grouping. Sent with crash reports, whatever the usage-statistics switch says.
 private fun reportPlayerError(error: PlayerError) {
+    com.maxrave.simpmusic.telemetry.AyushMuzicTelemetry.reportPlayerError(
+        errorMessage = "Player Error: ${error.message}, code: ${error.errorCode}, code name: ${error.errorCodeName}",
+        stackTrace = error.cause?.stackTraceToString() ?: "PlayerErrorCode: ${error.errorCode}",
+        sourceFile = "MainViewController.kt",
+    )
     val tags: (Scope) -> Unit = { scope -> Telemetry.playerErrorTags(error).forEach { (key, value) -> scope.setTag(key, value) } }
     val cause = error.cause
     if (cause != null) {

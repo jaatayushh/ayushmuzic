@@ -641,6 +641,11 @@ class SharedViewModel(
     }
 
     init {
+        com.maxrave.simpmusic.telemetry.AyushMuzicTelemetry.init(
+            dataStoreManager = dataStoreManager,
+            accountRepository = runCatching { org.koin.mp.KoinPlatform.getKoin().getOrNull<com.maxrave.domain.repository.AccountRepository>() }.getOrNull(),
+            appIdentity = appIdentity,
+        )
         startUsageStatistics()
         // What the agent does is told in its chat, but for what goes wrong once it has answered.
         viewModelScope.launch {

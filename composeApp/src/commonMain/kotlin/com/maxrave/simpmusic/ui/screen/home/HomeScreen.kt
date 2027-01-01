@@ -968,6 +968,77 @@ fun HomeScreen(
                                             data = item,
                                         )
                                     }
+                                    if (index == 0) {
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Row(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            listOf(
+                                                "Liked" to {
+                                                    navController.navigate(
+                                                        LibraryDynamicPlaylistDestination(
+                                                            type = LibraryDynamicPlaylistType.Favorite.toStringParams(),
+                                                        ),
+                                                    )
+                                                },
+                                                "Replay Mix" to {
+                                                    navController.navigate(
+                                                        LibraryDynamicPlaylistDestination(
+                                                            type = LibraryDynamicPlaylistType.ReplayMix.toStringParams(),
+                                                        ),
+                                                    )
+                                                },
+                                                "Most Played" to {
+                                                    navController.navigate(
+                                                        LibraryDynamicPlaylistDestination(
+                                                            type = LibraryDynamicPlaylistType.MostPlayed.toStringParams(),
+                                                        ),
+                                                    )
+                                                },
+                                                "Downloads" to {
+                                                    navController.navigate(
+                                                        LibraryDynamicPlaylistDestination(
+                                                            type = LibraryDynamicPlaylistType.Downloaded.toStringParams(),
+                                                        ),
+                                                    )
+                                                },
+                                                "Following" to {
+                                                    navController.navigate(
+                                                        LibraryDynamicPlaylistDestination(
+                                                            type = LibraryDynamicPlaylistType.Followed.toStringParams(),
+                                                        ),
+                                                    )
+                                                },
+                                                "Updates" to {
+                                                    navController.navigate(NotificationDestination)
+                                                },
+                                                "Settings" to {
+                                                    navController.navigate(SettingsDestination)
+                                                },
+                                            ).forEach { (label, onClick) ->
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .clip(RoundedCornerShape(14.dp))
+                                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f))
+                                                            .clickable(onClick = onClick)
+                                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(
+                                                        text = label,
+                                                        style = typo().labelLarge,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

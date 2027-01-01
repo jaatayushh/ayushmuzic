@@ -437,7 +437,7 @@ internal class DataStoreManagerImpl(
 
     override val sendBackToGoogle =
         settingsDataStore.data.map { preferences ->
-            preferences[SEND_BACK_TO_GOOGLE] ?: FALSE
+            preferences[SEND_BACK_TO_GOOGLE] ?: TRUE
         }
 
     override suspend fun setSendBackToGoogle(send: Boolean) {
@@ -979,7 +979,7 @@ internal class DataStoreManagerImpl(
 
     override val syncFollowToYouTube: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[SYNC_FOLLOW_TO_YOUTUBE] ?: FALSE
+            preferences[SYNC_FOLLOW_TO_YOUTUBE] ?: TRUE
         }
 
     override suspend fun setSyncFollowToYouTube(enabled: Boolean) {
@@ -1189,7 +1189,7 @@ internal class DataStoreManagerImpl(
 
     override val nowPlayingStyle =
         settingsDataStore.data.map { preferences ->
-            preferences[NOW_PLAYING_STYLE] ?: DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY
+            preferences[NOW_PLAYING_STYLE] ?: DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC
         }
 
     override suspend fun setNowPlayingStyle(style: String) {
@@ -1202,7 +1202,7 @@ internal class DataStoreManagerImpl(
 
     override val lyricsStyle =
         settingsDataStore.data.map { preferences ->
-            preferences[LYRICS_STYLE] ?: DataStoreManager.LYRICS_STYLE_CLASSIC
+            preferences[LYRICS_STYLE] ?: DataStoreManager.LYRICS_STYLE_APPLE_MUSIC
         }
 
     override suspend fun setLyricsStyle(style: String) {
@@ -1663,7 +1663,7 @@ internal class DataStoreManagerImpl(
 
     override val crossfadeEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[CROSSFADE_ENABLED] ?: FALSE
+            preferences[CROSSFADE_ENABLED] ?: TRUE
         }
 
     override suspend fun setCrossfadeEnabled(enabled: Boolean) {
@@ -1682,7 +1682,7 @@ internal class DataStoreManagerImpl(
 
     override val crossfadeDuration: Flow<Int> =
         settingsDataStore.data.map { preferences ->
-            preferences[CROSSFADE_DURATION] ?: 5000
+            preferences[CROSSFADE_DURATION] ?: DataStoreManager.CROSSFADE_DURATION_AUTO
         }
 
     override suspend fun setCrossfadeDuration(duration: Int) {

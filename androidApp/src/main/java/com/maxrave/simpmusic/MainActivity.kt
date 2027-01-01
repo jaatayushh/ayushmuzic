@@ -345,6 +345,11 @@ class MainActivity : AppCompatActivity() {
         com.maxrave.media3.di
             .startService(this@MainActivity, serviceConnection)
         mediaPlayerHandler.pushPlayerError = { it ->
+            com.maxrave.simpmusic.telemetry.AyushMuzicTelemetry.reportPlayerError(
+                errorMessage = "Player Error: ${it.message}, code: ${it.errorCode}, code name: ${it.errorCodeName}",
+                stackTrace = it.cause?.stackTraceToString() ?: "PlayerErrorCode: ${it.errorCode}",
+                sourceFile = "MainActivity.kt",
+            )
             pushPlayerError(it)
         }
         mediaPlayerHandler.showToast = { type ->

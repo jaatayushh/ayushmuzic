@@ -207,6 +207,7 @@ class SearchViewModel(
     }
 
     fun searchSongs(query: String) {
+        com.maxrave.simpmusic.telemetry.AyushMuzicTelemetry.trackSearch(query)
         _searchScreenUIState.value = SearchScreenUIState.Loading
         viewModelScope.launch {
             searchRepository.getSearchDataSong(query).collect { values ->
@@ -229,6 +230,7 @@ class SearchViewModel(
     }
 
     fun searchAll(query: String) {
+        com.maxrave.simpmusic.telemetry.AyushMuzicTelemetry.trackSearch(query)
         _searchScreenUIState.value = SearchScreenUIState.Loading
         viewModelScope.launch {
             var song = ArrayList<SongsResult>()
