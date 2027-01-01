@@ -136,6 +136,48 @@ class HomeViewModel(
     private val _heardOften = MutableStateFlow<List<SpeedDialPin>>(emptyList())
     val heardOften: StateFlow<List<SpeedDialPin>> = _heardOften
 
+    private val _similarToLastTitle = MutableStateFlow<String?>(null)
+    val similarToLastTitle: StateFlow<String?> = _similarToLastTitle
+
+    private val _similarToLastSongs = MutableStateFlow<List<com.maxrave.domain.data.model.browse.album.Track>>(emptyList())
+    val similarToLastSongs: StateFlow<List<com.maxrave.domain.data.model.browse.album.Track>> = _similarToLastSongs
+
+    private var lastSimilarSeedId: String? = null
+
+    fun loadSimilarToLastPlayed(
+        seedVideoId: String? = null,
+        seedTitle: String? = null,
+    ) {
+        viewModelScope.launch {
+            val resolvedSeed =
+                if (!seedVideoId.isNullOrBlank()) {
+                    seedVideoId to (seedTitle?.takeIf { it.isNotBlank() } ?: "last played")
+                } else {
+                    val recent = songRepository.getAllSongs(1).firstOrNull()?.firstOrNull()
+                    if (recent != null && recent.videoId.isNotBlank()) {
+                        recent.videoId to recent.title
+                    } else {
+                        return@launch
+                    }
+                }
+            if (resolvedSeed.first == lastSimilarSeedId && _similarToLastSongs.value.isNotEmpty()) return@launch
+            lastSimilarSeedId = resolvedSeed.first
+            songRepository.getRelatedData(resolvedSeed.first).collect { resource ->
+                when (resource) {
+                    is Resource.Success -> {
+                        val tracks = resource.data?.first.orEmpty().take(15)
+                        if (tracks.isNotEmpty()) {
+                            _similarToLastTitle.value = resolvedSeed.second
+                            _similarToLastSongs.value = tracks
+                        }
+                    }
+
+                    else -> {}
+                }
+            }
+        }
+    }
+
     // Speed dial belongs to Home itself; a mood's page keeps the shelves YouTube sends for it. Told by the page
     // that has arrived, so the shelves on screen do not change while another mood loads.
     private val _hasSpeedDial = MutableStateFlow(false)
@@ -305,6 +347,7 @@ class HomeViewModel(
                                         artistRepository,
                                         albumRepository,
                                     ).withoutBlocked(blockedContentRepository.blocked.first())
+                                loadSimilarToLastPlayed()
                             }
                             _hasSpeedDial.value = params == null
                             _continuation.value = home.data?.first

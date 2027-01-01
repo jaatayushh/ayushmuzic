@@ -316,6 +316,13 @@ fun HomeScreen(
     // Speed dial takes the place of YouTube's Listen again and always stands first.
     val speedDialPins by viewModel.speedDialPins.collectAsStateWithLifecycle()
     val heardOften by viewModel.heardOften.collectAsStateWithLifecycle()
+    val similarToLastTitle by viewModel.similarToLastTitle.collectAsStateWithLifecycle()
+    val similarToLastSongs by viewModel.similarToLastSongs.collectAsStateWithLifecycle()
+    val nowPlayingStateForSimilar by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
+    LaunchedEffect(nowPlayingStateForSimilar?.songEntity?.videoId) {
+        val song = nowPlayingStateForSimilar?.songEntity
+        viewModel.loadSimilarToLastPlayed(song?.videoId, song?.title)
+    }
     val hasSpeedDial by viewModel.hasSpeedDial.collectAsStateWithLifecycle()
     val dial =
         remember(homeData, speedDialPins, heardOften, hasSpeedDial) {
@@ -1035,6 +1042,83 @@ fun HomeScreen(
                                                         color = MaterialTheme.colorScheme.onSurface,
                                                         maxLines = 1,
                                                     )
+                                                }
+                                            }
+                                        }
+                                        if (similarToLastSongs.isNotEmpty() && !similarToLastTitle.isNullOrBlank()) {
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                            Text(
+                                                text = "Similar to $similarToLastTitle",
+                                                style = typo().headlineMedium,
+                                                color = MaterialTheme.colorScheme.onBackground,
+                                                maxLines = 1,
+                                                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                            )
+                                            androidx.compose.foundation.lazy.LazyRow(
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            ) {
+                                                items(
+                                                    items = similarToLastSongs,
+                                                    key = { "similar_${it.videoId}" },
+                                                ) { track ->
+                                                    val artUrl = track.thumbnails?.lastOrNull()?.url
+                                                    val artistsText = track.artists?.joinToString(", ") { it.name } ?: ""
+                                                    Column(
+                                                        modifier =
+                                                            Modifier
+                                                                .width(140.dp)
+                                                                .clip(RoundedCornerShape(12.dp))
+                                                                .clickable {
+                                                                    viewModel.setQueueData(
+                                                                        com.maxrave.domain.mediaservice.handler.QueueData.Data(
+                                                                            listTracks = ArrayList(similarToLastSongs),
+                                                                            firstPlayedTrack = track,
+                                                                            playlistId = "RDAMVM${track.videoId}",
+                                                                            playlistName = "Similar to $similarToLastTitle",
+                                                                            playlistType = com.maxrave.domain.data.type.PlaylistType.RADIO,
+                                                                            continuation = null,
+                                                                        ),
+                                                                    )
+                                                                    viewModel.loadMediaItem(
+                                                                        anyTrack = track,
+                                                                        type = com.maxrave.common.Config.SONG_CLICK,
+                                                                    )
+                                                                },
+                                                    ) {
+                                                        AsyncImage(
+                                                            model =
+                                                                ImageRequest
+                                                                    .Builder(LocalPlatformContext.current)
+                                                                    .data(artUrl)
+                                                                    .crossfade(350)
+                                                                    .build(),
+                                                            contentDescription = track.title,
+                                                            contentScale = ContentScale.Crop,
+                                                            modifier =
+                                                                Modifier
+                                                                    .size(140.dp)
+                                                                    .clip(RoundedCornerShape(12.dp))
+                                                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                                        )
+                                                        Spacer(modifier = Modifier.height(6.dp))
+                                                        Text(
+                                                            text = track.title,
+                                                            style = typo().labelLarge,
+                                                            color = MaterialTheme.colorScheme.onBackground,
+                                                            maxLines = 1,
+                                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                        )
+                                                        if (artistsText.isNotEmpty()) {
+                                                            Text(
+                                                                text = artistsText,
+                                                                style = typo().bodySmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                maxLines = 1,
+                                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
