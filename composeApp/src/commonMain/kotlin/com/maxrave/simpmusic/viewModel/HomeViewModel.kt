@@ -149,13 +149,13 @@ class HomeViewModel(
         seedTitle: String? = null,
     ) {
         viewModelScope.launch {
-            val resolvedSeed =
+            val resolvedSeed: Pair<String, String> =
                 if (!seedVideoId.isNullOrBlank()) {
-                    seedVideoId to (seedTitle?.takeIf { it.isNotBlank() } ?: "last played")
+                    Pair(seedVideoId, seedTitle?.takeIf { it.isNotBlank() } ?: "last played")
                 } else {
-                    val recent = songRepository.getAllSongs(1).firstOrNull()?.firstOrNull()
+                    val recent = songRepository.getAllSongs(1).first().firstOrNull()
                     if (recent != null && recent.videoId.isNotBlank()) {
-                        recent.videoId to recent.title
+                        Pair(recent.videoId, recent.title)
                     } else {
                         return@launch
                     }

@@ -1076,7 +1076,7 @@ fun HomeScreen(
                                                                             firstPlayedTrack = track,
                                                                             playlistId = "RDAMVM${track.videoId}",
                                                                             playlistName = "Similar to $similarToLastTitle",
-                                                                            playlistType = com.maxrave.domain.data.type.PlaylistType.RADIO,
+                                                                            playlistType = com.maxrave.domain.mediaservice.handler.PlaylistType.RADIO,
                                                                             continuation = null,
                                                                         ),
                                                                     )
