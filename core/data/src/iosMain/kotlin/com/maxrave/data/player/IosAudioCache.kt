@@ -1,13 +1,36 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
 
 package com.maxrave.data.player
 
+import com.maxrave.ktorext.network.AppNetwork
+import com.maxrave.ktorext.network.OfflineOnlyException
+import com.maxrave.ktorext.network.isLocalHost
 import com.maxrave.data.io.fileSystem
 import com.maxrave.data.player.engine.AudioByteSource
 import com.maxrave.data.player.engine.FileByteSource
 import com.maxrave.domain.mediaservice.automix.TrackStructure
 import com.maxrave.domain.mediaservice.automix.TrackStructureAnalyzer
 import com.maxrave.domain.mediaservice.player.BassEnvelope
+import com.maxrave.domain.mediaservice.player.MusicLevels
 import com.maxrave.domain.mediaservice.player.WAVEFORM_BARS_PER_SECOND
 import com.maxrave.logger.Logger
 import kotlinx.cinterop.addressOf
@@ -53,6 +76,7 @@ import kotlin.math.sqrt
 internal class TrackAnalysis(
     val waveform: FloatArray,
     val bass: BassEnvelope,
+    val levels: MusicLevels,
     val structure: TrackStructure?,
     /** Silent stretches long enough to skip, as start/end pairs in ms. */
     val silences: LongArray,
@@ -99,11 +123,29 @@ internal class IosAudioCache(
 
         @kotlin.concurrent.Volatile var filled: Long = 0
         var filler: Job? = null
+
+        /** The itag of the stream the partial file holds, taken from the link it was started with. */
+        @kotlin.concurrent.Volatile var itag: Int? = null
+
+        /** Set when the next fill must start the file over: its link is for another stream. */
+        @kotlin.concurrent.Volatile var restart = false
     }
+
+    private fun itagOfUrl(url: String): Int? = Regex("[?&]itag=(\\d+)").find(url)?.groupValues?.get(1)?.toIntOrNull()
+
+    /**
+     * The itag the partial file of [videoId] holds, for playback and prefetch to ask for the same stream
+     * again: the format row is shared with downloads, which may have rewritten it since.
+     */
+    suspend fun partialItag(videoId: String): Int? =
+        if (hasPartial(videoId)) lock.withLock { entries[videoId]?.itag } else null
 
     fun completeFile(videoId: String): Path? = (directory / (key(videoId) + COMPLETE)).takeIf { fileSystem().exists(it) }
 
     private fun partialFile(videoId: String): Path = directory / (key(videoId) + PARTIAL)
+
+    /** Whether part of [videoId] is cached in this run; its next link must then be in the same quality. */
+    fun hasPartial(videoId: String): Boolean = fileSystem().exists(partialFile(videoId))
 
     /** Every track whose whole audio is cached. */
     fun cachedIds(): List<String> =
@@ -170,8 +212,15 @@ internal class IosAudioCache(
             lock.withLock {
                 val existing = entries[videoId]
                 if (existing != null) {
+                    // One file holds one stream: a link for another one never carries on its bytes.
+                    val newItag = itagOfUrl(remoteUrl)
+                    val sameStream = newItag == null || existing.itag == null || newItag == existing.itag
+                    if (existing.filler?.isActive == true) {
+                        if (sameStream) existing.url = remoteUrl
+                        return
+                    }
                     existing.url = remoteUrl
-                    if (existing.filler?.isActive == true) return
+                    if (!sameStream) existing.restart = true
                     existing
                 } else {
                     Entry(videoId, remoteUrl).also { entries[videoId] = it }
@@ -181,8 +230,14 @@ internal class IosAudioCache(
             scope.launch {
                 val partial = partialFile(videoId)
                 try {
+                    if (entry.restart) {
+                        fileSystem().delete(partial, mustExist = false)
+                        entry.contentLength = -1
+                        entry.restart = false
+                    }
                     if (!fileSystem().exists(partial)) NSFileManager.defaultManager.createFileAtPath(partial.toString(), null, null)
                     entry.filled = fileSystem().metadataOrNull(partial)?.size ?: 0L
+                    if (entry.filled == 0L) entry.itag = itagOfUrl(entry.url)
                     while (isActive) {
                         if (entry.contentLength in 0..entry.filled) break
                         val (data, total) = fetchRange(entry.url, entry.filled, entry.filled + CHUNK - 1)
@@ -311,17 +366,23 @@ internal class IosAudioCache(
         url: String,
         from: Long,
         toInclusive: Long,
-    ): Pair<NSData, Long?> =
-        suspendCancellableCoroutine { continuation ->
+    ): Pair<NSData, Long?> {
+        AppNetwork.awaitLoaded()
+        return suspendCancellableCoroutine { continuation ->
             val remote = NSURL.URLWithString(url)
             if (remote == null) {
                 continuation.resumeWithException(IllegalArgumentException("Invalid stream URL"))
                 return@suspendCancellableCoroutine
             }
+            val host = remote.host.orEmpty()
+            if (AppNetwork.current.offlineOnly && !isLocalHost(host)) {
+                continuation.resumeWithException(OfflineOnlyException(host))
+                return@suspendCancellableCoroutine
+            }
             val request = NSMutableURLRequest.requestWithURL(remote)
             request.setValue("bytes=$from-$toInclusive", forHTTPHeaderField = "Range")
             val task =
-                NSURLSession.sharedSession.dataTaskWithRequest(request) { data, response, error ->
+                AppUrlSession.current().dataTaskWithRequest(request) { data, response, error ->
                     if (!continuation.isActive) return@dataTaskWithRequest
                     val http = response as? NSHTTPURLResponse
                     val status = http?.statusCode?.toInt() ?: 0
@@ -337,6 +398,7 @@ internal class IosAudioCache(
             continuation.invokeOnCancellation { task.cancel() }
             task.resume()
         }
+    }
 
     // ---------- Analysis ----------
 
@@ -437,8 +499,12 @@ internal class IosAudioCache(
         for (i in bars.indices) bars[i] = bars[i] / loudest
 
         val bass = BassEnvelope()
+        val levels = MusicLevels()
         val microsPerSample = 1_000_000L / rate
-        for (i in pcm.indices) bass.add(i * microsPerSample, pcm[i] / 32768f, rate)
+        for (i in pcm.indices) {
+            bass.add(i * microsPerSample, pcm[i] / 32768f, rate)
+            levels.add(i * microsPerSample, pcm[i] / 32768f, rate)
+        }
 
         // Silence: 20 ms frames under -40 dBFS, kept when a run lasts long enough to be worth a seek.
         val frame = rate / 50
@@ -465,11 +531,12 @@ internal class IosAudioCache(
 
         val structure =
             try {
-                TrackStructureAnalyzer.analyze(pcm)
+                // Of a longer track only the start is here, which does not tell where it ends.
+                if (pcm.size < MAX_ANALYSIS_SECONDS * rate) TrackStructureAnalyzer.analyze(pcm) else null
             } catch (error: Exception) {
                 null
             }
-        return TrackAnalysis(bars, bass, structure, silences.toLongArray())
+        return TrackAnalysis(bars, bass, levels, structure, silences.toLongArray())
     }
 
     private fun addSilence(

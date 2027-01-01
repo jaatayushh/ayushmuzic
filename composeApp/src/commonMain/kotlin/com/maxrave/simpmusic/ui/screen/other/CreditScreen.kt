@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/jaatayushh/ayushmuzic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.other
 
 import androidx.compose.foundation.Image
@@ -17,7 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -90,7 +108,7 @@ fun CreditScreen(
             modifier =
                 Modifier
                     .size(150.dp)
-                    .clip(RoundedCornerShape(32.dp)),
+                    .clip(CircleShape),
         )
 
         Spacer(modifier = Modifier.height(30.dp))
@@ -153,7 +171,7 @@ fun CreditScreen(
             // Developer blog button
             TextButton(
                 onClick = {
-                    openUrl("https://github.com/jaatayushh")
+                    openUrl("https://github.com/jaatayushh/ayushmuzic")
                 },
                 modifier =
                     Modifier
@@ -201,7 +219,7 @@ fun CreditScreen(
             // Buy me a coffee button
             TextButton(
                 onClick = {
-                    openUrl("https://github.com/jaatayushh")
+                    openUrl("https://github.com/jaatayushh/ayushmuzic")
                 },
                 modifier =
                     Modifier

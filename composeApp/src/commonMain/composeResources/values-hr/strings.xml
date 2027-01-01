@@ -6,7 +6,7 @@
     <string name="subscribers">%1$s subscribers</string>
     <string name="year_and_category">%1$s %2$s</string>
     <string name="album_length">%1$s tracks  %2$s</string>
-    <string name="view_count">%1$s pregleda</string>
+    <string name="view_count">%1$s pregledi</string>
     <string name="clear_search_history">Brisanje povijesti pretraživanja</string>
     <string name="liked">Sviđa se</string>
     <string name="liked_songs">Pjesme koje mi se sviđaju</string>
@@ -147,7 +147,7 @@
     <string name="developer_blog">Developer Blog</string>
     <string name="developer_blog_tagline">Read dev notes, tutorials &amp; behind-the-scenes</string>
     <string name="blog_promo_title">Something new from the dev</string>
-    <string name="blog_promo_message">Upravo sam pokrenuo AyushMuzic blog na ayushmuzic.org — dijelim priču iza AyushMuzica, detaljne tekstove o glazbenoj tehnologiji i inženjerske bilješke. Pročitaj ako te zanima ✨</string>
+    <string name="blog_promo_message">Upravo sam pokrenuo AyushMuzic blog na github.com/jaatayushh/ayushmuzic — dijelim priču iza AyushMuzica, detaljne tekstove o glazbenoj tehnologiji i inženjerske bilješke. Pročitaj ako te zanima ✨</string>
     <string name="visit_blog">Visit blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Title</string>
@@ -328,8 +328,6 @@
     <string name="play_video_instead_of_audio_warning">This action will delete player cache. Nastavi?</string>
     <string name="quality_video">Video Kvaliteta</string>
     <string name="add_to_queue">Dodaj to queue</string>
-    <string name="add_to_queue_disabled_radio">Dodaj u red (onemogućeno dok svira radio ili miks)</string>
-    <string name="add_to_queue_disabled_endless">Dodaj u red (onemogućeno kad je uključen beskonačni red)</string>
     <string name="download_disabled_live">Preuzmi (onemogućeno za prijenose uživo)</string>
     <string name="added_to_queue">Dodajed to queue</string>
     <string name="new_release">Nevo izdanje</string>
@@ -518,7 +516,6 @@
     <string name="lyrics_provider_lrc">Tekst pjesme provided by LRCLIB</string>
     <string name="sync_first">Sync this playlist to YouTube Music first</string>
     <string name="endless_queue">Endless queue</string>
-    <string name="continue_playing">Nastavi Playing</string>
     <string name="continue_playing_endless_subtitle">Automatskimatically adds similar songs when the queue ends</string>
     <string name="do_not_show_again">Do not show again</string>
     <string name="auto_check_for_update">Automatskimatic check for update</string>
@@ -565,7 +562,6 @@
     <string name="ai_api_key">Your AI API Key</string>
     <string name="invalid_api_key">Invalid API key</string>
     <string name="custom_ai_model_id">Prilagođeno AI model ID</string>
-    <string name="default_models">Zadano models are "gemini-2.0-flash" and "gpt-4o"</string>
     <string name="invalid">Invalid</string>
     <string name="ai_model_id_required">Obavezno za ovog pružatelja</string>
     <string name="default_model_kilo">Zadani model je "kilo-auto/free"</string>
@@ -809,7 +805,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Import playlists</string>
     <string name="import_playlists_from_other_apps">Import playlists from another app</string>
-    <string name="import_data_intro">Uvoz donosi popise za reprodukciju pretvorene iz Spotifyja, Apple Musica ili druge YT Music klijentske aplikacije, uključujući popise i albume s poveznice na Spotify ili Apple Music.\nAlat za pretvorbu: https://www.ayushmuzic.org/tools\nU AyushMuzic se mogu uvesti samo datoteke popisa za reprodukciju u našem vlastitom formatu</string>
+    <string name="import_data_intro">Uvoz donosi popise za reprodukciju pretvorene iz Spotifyja, Apple Musica ili druge YT Music klijentske aplikacije, uključujući popise i albume s poveznice na Spotify ili Apple Music.\nAlat za pretvorbu: https://github.com/jaatayushh/ayushmuzic\nU AyushMuzic se mogu uvesti samo datoteke popisa za reprodukciju u našem vlastitom formatu</string>
     <string name="import_reading_file">Reading file…</string>
     <string name="import_progress_matching">Traženje pjesama na YouTube Musicu: %1$d od %2$d</string>
     <string name="import_progress_songs">%1$d of %2$d songs</string>
@@ -817,7 +813,7 @@
     <string name="import_result_not_found">%1$d pjesama nije pronađeno na YouTube Musicu pa su izostavljene.</string>
     <string name="import_result_skipped">%1$d entries were skipped because their song was missing from the file.</string>
     <string name="import_failed">Import failed</string>
-    <string name="import_invalid_file">This file is not a valid AyushMuzic import file. Convert your library at ayushmuzic.org first.</string>
+    <string name="import_invalid_file">This file is not a valid AyushMuzic import file. Convert your library at github.com/jaatayushh/ayushmuzic first.</string>
     <string name="analytics">Analytics</string>
     <string name="select_all">Select all</string>
     <string name="n_selected">%1$d selected</string>
@@ -1055,7 +1051,7 @@
     <string name="library_sync_logins_waiting">Čeka se da %1$s prihvati. Potvrdi na računalu.</string>
     <string name="library_sync_logins_declined">%1$s nije prihvatio prijave.</string>
     <string name="modified_build_title">Neslužbena aplikacija</string>
-    <string name="modified_build_message">Koristiš neslužbenu kopiju AyushMuzica koju je netko drugi izmijenio ili ponovno zapakirao. Ne može se koristiti. Preuzmi službenu verziju sa ayushmuzic.org.</string>
+    <string name="modified_build_message">Koristiš neslužbenu kopiju AyushMuzica koju je netko drugi izmijenio ili ponovno zapakirao. Ne može se koristiti. Preuzmi službenu verziju sa github.com/jaatayushh/ayushmuzic.</string>
     <string name="taste_title">Kakav je tvoj glazbeni ukus?</string>
     <string name="taste_invite">Neka umjetna inteligencija pročita tvoje slušanje u zadnjih 12 mjeseci i kaže ti.</string>
     <string name="taste_loading_title">Čitam tvoj glazbeni ukus…</string>

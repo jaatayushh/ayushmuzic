@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
@@ -7,13 +26,21 @@ import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.blocked.withoutBlocked
 import com.maxrave.domain.data.model.home.HomeDataCombine
 import com.maxrave.domain.data.model.home.HomeItem
+import com.maxrave.domain.data.model.home.SpeedDialPin
 import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.repository.AlbumRepository
+import com.maxrave.domain.repository.AnalyticsRepository
+import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.BlockedContentRepository
 import com.maxrave.domain.repository.HomeRepository
+import com.maxrave.domain.repository.SongRepository
+import com.maxrave.domain.repository.SpeedDialRepository
 import com.maxrave.domain.utils.Resource
+import com.maxrave.domain.utils.loadSpeedDialHistory
+import com.maxrave.domain.utils.withoutBlocked
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Job
@@ -35,11 +62,20 @@ import simpmusic.composeapp.generated.resources.music_video
 import simpmusic.composeapp.generated.resources.new_release
 import simpmusic.composeapp.generated.resources.song
 import simpmusic.composeapp.generated.resources.view_count
+import com.maxrave.domain.manager.NetworkPrefs
+import com.maxrave.ktorext.network.AppNetwork
+import kotlinx.coroutines.flow.map
+import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
 
 class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
     private val homeRepository: HomeRepository,
     private val blockedContentRepository: BlockedContentRepository,
+    speedDialRepository: SpeedDialRepository,
+    private val analyticsRepository: AnalyticsRepository,
+    private val songRepository: SongRepository,
+    private val artistRepository: ArtistRepository,
+    private val albumRepository: AlbumRepository,
 ) : BaseViewModel() {
     private val _homeItemList: MutableStateFlow<List<HomeItem>> =
         MutableStateFlow(arrayListOf())
@@ -93,6 +129,26 @@ class HomeViewModel(
     private val _homeBackground: MutableStateFlow<String?> = MutableStateFlow(null)
     val homeBackground: StateFlow<String?> = _homeBackground
 
+    private val _speedDialPins = MutableStateFlow<List<SpeedDialPin>>(emptyList())
+    val speedDialPins: StateFlow<List<SpeedDialPin>> = _speedDialPins
+
+    // What Speed dial is filled with for someone not signed in, whom YouTube sends no Listen again.
+    private val _heardOften = MutableStateFlow<List<SpeedDialPin>>(emptyList())
+    val heardOften: StateFlow<List<SpeedDialPin>> = _heardOften
+
+    // Speed dial belongs to Home itself; a mood's page keeps the shelves YouTube sends for it. Told by the page
+    // that has arrived, so the shelves on screen do not change while another mood loads.
+    private val _hasSpeedDial = MutableStateFlow(false)
+    val hasSpeedDial: StateFlow<Boolean> = _hasSpeedDial
+
+    // Downloaded music only: Home shows its own state instead of the feed.
+    private val _offlineOnly = MutableStateFlow(false)
+    val offlineOnly: StateFlow<Boolean> = _offlineOnly
+
+    fun turnOffOfflineOnly() {
+        viewModelScope.launch { dataStoreManager.putString(NetworkPrefs.OFFLINE_ONLY, FALSE) }
+    }
+
     init {
         if (runBlocking { dataStoreManager.cookie.first() }.isEmpty() &&
             runBlocking {
@@ -102,13 +158,26 @@ class HomeViewModel(
             _showLogInAlert.update { true }
         }
         homeJob = Job()
+        viewModelScope.launch {
+            dataStoreManager.getString(NetworkPrefs.OFFLINE_ONLY).map { it == TRUE }.distinctUntilChanged().collect { on ->
+                val wasOn = _offlineOnly.value
+                _offlineOnly.value = on
+                if (wasOn && !on) {
+                    // The network gate opens when AppNetwork hears of it, which can be a moment after this.
+                    AppNetwork.settings.first { !it.offlineOnly }
+                    getHomeItemList(params.value)
+                }
+            }
+        }
         // A page arrives without what was blocked before it; this takes out what is blocked while it is up.
         viewModelScope.launch {
             blockedContentRepository.blocked.collect { blocked ->
                 _homeItemList.update { it.withoutBlocked(blocked) }
                 _newRelease.update { it.withoutBlocked(blocked) }
+                _heardOften.update { it.withoutBlocked(blocked) }
             }
         }
+        viewModelScope.launch { speedDialRepository.pins.collect { _speedDialPins.value = it } }
         viewModelScope.launch {
             regionCodeChart.value = dataStoreManager.chartKey.first()
             exploreChart(regionCodeChart.value ?: "ZZ")
@@ -227,6 +296,17 @@ class HomeViewModel(
                     val newRelease = result.newRelease
                     when (home) {
                         is Resource.Success -> {
+                            if (params == null) {
+                                _heardOften.value =
+                                    loadSpeedDialHistory(
+                                        dataStoreManager,
+                                        analyticsRepository,
+                                        songRepository,
+                                        artistRepository,
+                                        albumRepository,
+                                    ).withoutBlocked(blockedContentRepository.blocked.first())
+                            }
+                            _hasSpeedDial.value = params == null
                             _continuation.value = home.data?.first
                             _homeItemList.value = home.data?.second ?: listOf()
                             _homeBackground.value = home.data?.third

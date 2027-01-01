@@ -145,7 +145,7 @@
     <string name="developer_blog">Entwickler-Blog</string>
     <string name="developer_blog_tagline">Lesen Sie Entwicklernotizen, Tutorials &amp; hinter den Kulissen</string>
     <string name="blog_promo_title">Neues vom Entwickler</string>
-    <string name="blog_promo_message">Ich habe gerade den AyushMuzic-Blog unter ayushmuzic.org gestartet – dort erzähle ich die Geschichte hinter AyushMuzic, gehe ausführlich auf Musiktechnologie ein und teile technische Einblicke. Schaut doch mal rein, wenn ihr neugierig seid ✨</string>
+    <string name="blog_promo_message">Ich habe gerade den AyushMuzic-Blog unter github.com/jaatayushh/ayushmuzic gestartet – dort erzähle ich die Geschichte hinter AyushMuzic, gehe ausführlich auf Musiktechnologie ein und teile technische Einblicke. Schaut doch mal rein, wenn ihr neugierig seid ✨</string>
     <string name="visit_blog">Blog besuchen</string>
     <string name="paypal">PayPal</string>
     <string name="title">Titel</string>
@@ -278,6 +278,16 @@
     <string name="update_playlist">Playlist von YouTube Music aktualisieren</string>
     <string name="backup_create_success">Backup erfolgreich erstellt</string>
     <string name="backup_create_failed">Backup-Erstellung fehlgeschlagen</string>
+    <string name="lyrics_sources">Quelle der Songtexte</string>
+    <string name="lyrics_sources_off">Alle Quellen sind deaktiviert</string>
+    <string name="log_in_to_spotify_first">Bei Spotify zuerst anmelden</string>
+    <string name="prefer_word_by_word">Wort für Wort bevorzugen</string>
+    <string name="prefer_word_by_word_description">Suche weiter in der Liste, nach einer Quelle, die nur Zeilensynchronisierte Songtexte hat</string>
+    <string name="find_other_lyrics">Finde andere Songtexte</string>
+    <string name="use_these_lyrics">Benutze diese Songtexte</string>
+    <string name="back_to_automatic_lyrics">Zurück zum automatischen Songtext</string>
+    <string name="find_lyrics_nothing">Keine Songtexte gefunden. Versuchen Sie, den Titel oder den Künstler zu ändern.</string>
+    <string name="find_lyrics_no_answer">Keine Antwort von %1$s</string>
     <string name="use_ai_translation">KI-Songtext-Übersetzung verwenden</string>
     <string name="use_ai_translation_description">Songtext-Übersetzung mit Hilfe von KI aktivieren</string>
     <string name="translation_language">Übersetzungssprache</string>
@@ -325,8 +335,6 @@
     <string name="play_video_instead_of_audio_warning">Diese Aktion wird den Player-Cache löschen. Fortfahren?</string>
     <string name="quality_video">Videoqualität</string>
     <string name="add_to_queue">Zur Warteschlange hinzufügen</string>
-    <string name="add_to_queue_disabled_radio">Zur Warteschlange hinzufügen (deaktiviert, während ein Radio oder Mix spielt)</string>
-    <string name="add_to_queue_disabled_endless">Zur Warteschlange hinzufügen (deaktiviert, wenn endlose Warteschlange aktiviert ist)</string>
     <string name="download_disabled_live">Download (deaktiviert für Live-Streams)</string>
     <string name="added_to_queue">Zur Warteschlange hinzugefügt</string>
     <string name="new_release">Neuerscheinung</string>
@@ -513,9 +521,9 @@
     <string name="proxy_password_message">Bitte gebe dein Proxy-Passwort ein (optional)</string>
     <string name="five_seconds">Fünf Sekunden</string>
     <string name="lyrics_provider_lrc">Lyrics zur Verfügung gestellt von LRCLIB</string>
+    <string name="lyrics_provided_by">Songtext von %1$s bereitgestellt</string>
     <string name="sync_first">Diese Playlist erst mit Youtube Musik synchronisieren</string>
     <string name="endless_queue">Endlose Warteschlange</string>
-    <string name="continue_playing">Weiterspielen</string>
     <string name="continue_playing_endless_subtitle">Fügt am Ende der Warteschlange automatisch ähnliche Titel hinzu</string>
     <string name="do_not_show_again">Nicht erneut anzeigen</string>
     <string name="auto_check_for_update">Automatisches Überprüfen auf Updates</string>
@@ -562,7 +570,6 @@
     <string name="ai_api_key">Dein KI API Key</string>
     <string name="invalid_api_key">Ungültiger API-Schlüssel</string>
     <string name="custom_ai_model_id">Benutzerdefinierte KI-Model-ID</string>
-    <string name="default_models">Standardmodelle sind "gemini-2.0-flash-lite" und "gpt-4o"</string>
     <string name="invalid">Ungültig</string>
     <string name="ai_model_id_required">Für diesen Anbieter erforderlich</string>
     <string name="default_model_kilo">Standardmodell ist "kilo-auto/free"</string>
@@ -647,6 +654,10 @@
     <string name="scroll_long_text_description">Zu lange Titel und Namen laufen durch die Zeile. Ausschalten, damit sie stehen bleiben</string>
     <string name="use_system_font">Systemschrift verwenden</string>
     <string name="use_system_font_description">Text in der Schriftart deines Geräts statt in Poppins anzeigen</string>
+    <string name="text_size">Textgröße</string>
+    <string name="text_size_small">Klein</string>
+    <string name="text_size_default">Standard</string>
+    <string name="text_size_large">Groß</string>
     <string name="your_library">Deine Bibliothek</string>
     <string name="play_explicit_content">Expliziten Inhalt abspielen</string>
     <string name="play_explicit_content_description">Aktivieren, um explizite Inhalte abzuspielen</string>
@@ -738,8 +749,8 @@
     <string name="analytics_calendar_fri">Fr</string>
     <string name="analytics_milestones">Meilensteine %1$s</string>
     <string name="analytics_milestone_minutes">Minuten gehört</string>
-    <string name="analytics_milestone_songs">Songs gespielt</string>
-    <string name="analytics_milestone_artists">Künstler gespielt</string>
+    <string name="analytics_milestone_songs">Songs angehört</string>
+    <string name="analytics_milestone_artists">Künstler angehört</string>
     <string name="analytics_milestone_next">Nächstes Ziel: %1$s</string>
     <string name="analytics_vs_previous">im Vergleich zum vorherigen Zeitraum</string>
     <string name="analytics_no_previous">kein vorheriger Zeitraum</string>
@@ -806,7 +817,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Playlists importieren</string>
     <string name="import_playlists_from_other_apps">Playlisten von einer anderen App importieren</string>
-    <string name="import_data_intro">Mit der Importfunktion kannst Du Playlists einlesen, die aus Spotify, Apple Music oder einer anderen YT Music-Client-App konvertiert wurden, auch Playlists und Alben aus einem Spotify- oder Apple Music-Link.\nKonvertierungstool: https://www.ayushmuzic.org/tools\nIn AyushMuzic können nur Playlist-Dateien in unserem eigenen Format importiert werden</string>
+    <string name="import_data_intro">Mit der Importfunktion kannst Du Playlists einlesen, die aus Spotify, Apple Music oder einer anderen YT Music-Client-App konvertiert wurden, auch Playlists und Alben aus einem Spotify- oder Apple Music-Link.\nKonvertierungstool: https://github.com/jaatayushh/ayushmuzic\nIn AyushMuzic können nur Playlist-Dateien in unserem eigenen Format importiert werden</string>
     <string name="import_reading_file">Datei wird gelesen…</string>
     <string name="import_progress_matching">Songs auf YouTube Music suchen: %1$d von %2$d</string>
     <string name="import_progress_songs">%1$d von %2$d Songs</string>
@@ -814,7 +825,7 @@
     <string name="import_result_not_found">%1$d Songs wurden auf YouTube Music nicht gefunden und ausgelassen.</string>
     <string name="import_result_skipped">%1$d Einträge wurden übersprungen, da der entsprechende Titel in der Datei fehlte.</string>
     <string name="import_failed">Import fehlgeschlagen</string>
-    <string name="import_invalid_file">Diese Datei ist keine gültige AyushMuzic Importdatei. Konvertiere zuerst deine Bibliothek auf ayushmuzic.org.</string>
+    <string name="import_invalid_file">Diese Datei ist keine gültige AyushMuzic Importdatei. Konvertiere zuerst deine Bibliothek auf github.com/jaatayushh/ayushmuzic.</string>
     <string name="analytics">Statistiken</string>
     <string name="select_all">Alles auswählen</string>
     <string name="n_selected">%1$d ausgewählt</string>
@@ -1052,7 +1063,7 @@
     <string name="library_sync_logins_waiting">Warte darauf, dass %1$s akzeptiert. Bestätige am Computer.</string>
     <string name="library_sync_logins_declined">%1$s hat die Anmeldungen nicht akzeptiert.</string>
     <string name="modified_build_title">Inoffizielle App</string>
-    <string name="modified_build_message">Du verwendest eine inoffizielle Kopie von AyushMuzic die von jemand anderem modifiziert oder neu verpackt wurde. Es kann nicht benutzt werden. Laden Sie die offizielle Version von ayushmuzic.org herunter.</string>
+    <string name="modified_build_message">Du verwendest eine inoffizielle Kopie von AyushMuzic die von jemand anderem modifiziert oder neu verpackt wurde. Es kann nicht benutzt werden. Laden Sie die offizielle Version von github.com/jaatayushh/ayushmuzic herunter.</string>
     <string name="taste_title">Was ist dein Musikgeschmack?</string>
     <string name="taste_invite">Lass die KI deine Hörgewohnheiten der letzten 12 Monate analysieren und dir das Ergebnis mitteilen.</string>
     <string name="taste_loading_title">Deinen Musikgeschmack analysieren…</string>

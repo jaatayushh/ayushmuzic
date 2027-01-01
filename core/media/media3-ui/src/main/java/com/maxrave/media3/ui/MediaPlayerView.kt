@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.media3.ui
 
 import android.app.PictureInPictureParams
@@ -46,7 +65,9 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.maxrave.ktorext.network.applyAppNetwork
+import okhttp3.OkHttpClient
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
@@ -72,6 +93,9 @@ import com.maxrave.media3.ui.extension.KeepScreenOn
 import org.koin.compose.koinInject
 import org.koin.core.qualifier.named
 import kotlin.math.roundToInt
+
+/** One client for every canvas player; it reads the network settings per connection, so it follows changes. */
+private val canvasHttpClient: OkHttpClient by lazy { OkHttpClient.Builder().applyAppNetwork().build() }
 
 private val RICH_SYNC_TIMESTAMP_REGEX = Regex("""<\d{2}:\d{2}\.\d{2,3}>\s*""")
 
@@ -123,7 +147,9 @@ fun MediaPlayerView(
                 CacheDataSink
                     .Factory()
                     .setCache(canvasCache)
-            val upstreamFactory = DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory())
+            // OkHttp with the app's network settings (proxy, Secure DNS, Downloaded music only), like
+            // the song player; the stock HTTP stack would skip all three.
+            val upstreamFactory = DefaultDataSource.Factory(context, OkHttpDataSource.Factory(canvasHttpClient))
             val downStreamFactory = FileDataSource.Factory()
             val cacheDataSourceFactory =
                 CacheDataSource

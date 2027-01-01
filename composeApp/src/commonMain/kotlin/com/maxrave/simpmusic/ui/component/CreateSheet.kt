@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,6 +69,8 @@ import androidx.navigation.NavController
 import com.kyant.backdrop.highlight.Highlight
 import com.maxrave.domain.repository.ListenTogetherRepository
 import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.simpmusic.ui.component.agent.AgentMark
+import com.maxrave.simpmusic.ui.component.agent.AgentSheet
 import com.maxrave.simpmusic.ui.icon.Add
 import com.maxrave.simpmusic.ui.icon.Groups
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
@@ -58,11 +81,13 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.ListenTogetherDestin
 import com.maxrave.simpmusic.ui.navigation.destination.home.RadioBuilderDestination
 import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.typo
+import com.maxrave.simpmusic.viewModel.AgentViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.create
 import simpmusic.composeapp.generated.resources.create_playlist_description
@@ -78,7 +103,7 @@ import simpmusic.composeapp.generated.resources.settings
 
 /**
  * The top-bar "+" (Spotify's Create): a local playlist, a radio built from picked artists, or a
- * Listen Together room.
+ * Listen Together room. Before it stands the agent, while Settings has it on.
  *
  * With liquid glass on it is a glass pill, shared with Settings when [onSettings] is given, like the
  * like/search/more pill on the playlist screens; [backdrop] must be a sibling of this, never an
@@ -95,10 +120,18 @@ fun CreateActions(
     val room by koinInject<ListenTogetherRepository>().room.collectAsStateWithLifecycle()
     var showCreate by remember { mutableStateOf(false) }
     var showPlaylistName by remember { mutableStateOf(false) }
+    val hasAgent by koinViewModel<AgentViewModel>().isOn.collectAsStateWithLifecycle()
+    var showAgent by rememberSaveable { mutableStateOf(false) }
     val tint = MaterialTheme.colorScheme.onBackground
 
+    val agentButton: @Composable () -> Unit = {
+        if (hasAgent) {
+            IconButton(onClick = { showAgent = true }, modifier = Modifier.size(44.dp)) { AgentMark(tint = tint) }
+        }
+    }
     val createButton: @Composable () -> Unit = {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        // The tip points at this button alone, not the pill it shares with Settings.
+        FeatureTip("home_create") { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             if (LocalLiquidGlassEnabled.current) {
                 IconButton(onClick = { showCreate = true }) {
                     Icon(SimpIcons.Add, contentDescription = stringResource(Res.string.create), tint = tint)
@@ -119,7 +152,7 @@ fun CreateActions(
             }
             // Listen Together moved into the sheet, so its live-room dot moved onto this button.
             if (room.inRoom) LiveRoomDot()
-        }
+        } }
     }
     val settingsButton: @Composable () -> Unit = {
         if (onSettings != null) {
@@ -143,16 +176,19 @@ fun CreateActions(
                     ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            agentButton()
             createButton()
             settingsButton()
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            agentButton()
             createButton()
             settingsButton()
         }
     }
 
+    if (showAgent) AgentSheet(navController = navController, onDismiss = { showAgent = false })
     if (showCreate) {
         CreateSheet(
             liveRoom = room.inRoom,
@@ -232,7 +268,7 @@ private fun CreateSheet(
 }
 
 @Composable
-private fun CreateRow(
+internal fun CreateRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -265,7 +301,7 @@ private fun CreateRow(
 }
 
 @Composable
-private fun SheetHandle() {
+internal fun SheetHandle() {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(modifier = Modifier.height(5.dp))
@@ -285,16 +321,17 @@ private fun SheetHandle() {
     }
 }
 
-/** Name a new local playlist. Shared by Library's create tile and the Create sheet. */
+/** Name a new local playlist, [initialName] standing there first. Shared by everything that makes one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateLocalPlaylistSheet(
     onDismiss: () -> Unit,
     onCreate: (String) -> Unit,
+    initialName: String = "",
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val coroutineScope = rememberCoroutineScope()
-    var newTitle by remember { mutableStateOf("") }
+    var newTitle by remember { mutableStateOf(initialName) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,

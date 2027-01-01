@@ -145,7 +145,7 @@
     <string name="developer_blog">Geliştirici Günlüğü</string>
     <string name="developer_blog_tagline">Geliştirici notlarını, eğitim videolarını ve perde arkası bilgilerini okuyun &amp;</string>
     <string name="blog_promo_title">Geliştiriciden yeni şeyler</string>
-    <string name="blog_promo_message">AyushMuzic blogunu ayushmuzic.org'da yayına aldım; burada AyushMuzic’in ardındaki hikâyeyi, müzik teknolojileri üzerine derinlemesine incelemeleri ve mühendislik notlarımı paylaşıyorum. Merak ediyorsanız bir göz atın! ✨</string>
+    <string name="blog_promo_message">AyushMuzic blogunu github.com/jaatayushh/ayushmuzic'da yayına aldım; burada AyushMuzic’in ardındaki hikâyeyi, müzik teknolojileri üzerine derinlemesine incelemeleri ve mühendislik notlarımı paylaşıyorum. Merak ediyorsanız bir göz atın! ✨</string>
     <string name="visit_blog">Blog'u ziyaret et</string>
     <string name="paypal">PayPal</string>
     <string name="title">Başlık</string>
@@ -304,7 +304,7 @@
     <string name="older_first">Eskiden Yeniye</string>
     <string name="newer_first">Yeniden Eskiye</string>
     <string name="added_date">Tarih eklendi</string>
-    <string name="credit_app">Arka uç olarak YouTube Music'i kullanan basit bir müzik uygulaması \n\nAyushMuzic, reklamlar ve izleme olmadan YouTube ve YouTube Music'ten müzik akışı sağlayan açık kaynaklı bir projedir. AyushMuzic birçok özellik sunar:\n\n - Müzik akışı \n - Senkronize şarkı sözleri\n - Verileri kişiselleştirin\n - vb… \n\nAyushMuzic her zaman ücretsizdir ve reklam içermez\n\nTuan Minh Nguyen Duc'tan ❤️ ile oluşturun (jaatayushh)</string>
+    <string name="credit_app">Arka uç olarak YouTube Music'i kullanan basit bir müzik uygulaması \n\nAyushMuzic, reklamlar ve izleme olmadan YouTube ve YouTube Music'ten müzik akışı sağlayan açık kaynaklı bir projedir. AyushMuzic birçok özellik sunar:\n\n - Müzik akışı \n - Senkronize şarkı sözleri\n - Verileri kişiselleştirin\n - vb… \n\nAyushMuzic her zaman ücretsizdir ve reklam içermez\n\nAyush (jaatayushh)'tan ❤️ ile oluşturun (jaatayushh)</string>
     <string name="issue_tracker">Sorun Takibi</string>
     <string name="featured_playlists">Öne Çıkan Oynatma Listeleri</string>
     <string name="featured_inArtist">Bulunduğu listeler</string>
@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Bu eylem oynatıcı önbelleğini silecektir. Devam edilsin mi?</string>
     <string name="quality_video">Video Kalitesi</string>
     <string name="add_to_queue">Sıraya ekle</string>
-    <string name="add_to_queue_disabled_radio">Sıraya ekle (radyo veya mix oynatılırken devre dışıdır)</string>
-    <string name="add_to_queue_disabled_endless">Sıraya ekle (sonsuz sıra etkinken devre dışıdır)</string>
     <string name="download_disabled_live">İndir (canlı yayınlarda devre dışıdır)</string>
     <string name="added_to_queue">Sıraya eklendi</string>
     <string name="new_release">Yeni çıkanlar</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Şarkı sözleri LRCLIB tarafından sağlanmıştır</string>
     <string name="sync_first">Önce bu çalma listesini YouTube Music ile senkronize edin</string>
     <string name="endless_queue">Sonsuz sıra</string>
-    <string name="continue_playing">Çalmaya Devam Et</string>
     <string name="continue_playing_endless_subtitle">Sıra sona erdiğinde benzer şarkıları otomatik olarak sıraya ekler</string>
     <string name="do_not_show_again">Tekrar gösterme</string>
     <string name="auto_check_for_update">Güncellemeleri otomatik denetle</string>
@@ -562,7 +559,6 @@
     <string name="ai_api_key">Al API Anahtarınız</string>
     <string name="invalid_api_key">Geçersiz API anahtarı</string>
     <string name="custom_ai_model_id">Özel Al model kimliği</string>
-    <string name="default_models">Varsayılan modeller "gemini-2.0-flash" ve "gpt-4o"</string>
     <string name="invalid">Geçersiz</string>
     <string name="ai_model_id_required">Bu sağlayıcı için gerekli</string>
     <string name="default_model_kilo">Varsayılan model "kilo-auto/free"</string>
@@ -806,7 +802,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Çalma listelerini içe aktar</string>
     <string name="import_playlists_from_other_apps">Başka uygulamadan çalma listeleri aktar</string>
-    <string name="import_data_intro">İçe aktarma, Spotify, Apple Music veya başka bir YT Music istemci uygulamasından dönüştürülmüş çalma listelerini, Spotify ya da Apple Music bağlantısındaki çalma listeleri ve albümler dahil getirir.\nDönüştürme aracı: https://www.ayushmuzic.org/tools\nAyushMuzic'te yalnızca kendi biçimimizdeki çalma listesi dosyaları içe aktarılabilir</string>
+    <string name="import_data_intro">İçe aktarma, Spotify, Apple Music veya başka bir YT Music istemci uygulamasından dönüştürülmüş çalma listelerini, Spotify ya da Apple Music bağlantısındaki çalma listeleri ve albümler dahil getirir.\nDönüştürme aracı: https://github.com/jaatayushh/ayushmuzic\nAyushMuzic'te yalnızca kendi biçimimizdeki çalma listesi dosyaları içe aktarılabilir</string>
     <string name="import_reading_file">Dosya okunuyor...</string>
     <string name="import_progress_matching">YouTube Music'te şarkılar aranıyor: %1$d / %2$d</string>
     <string name="import_progress_songs">%1$d / %2$d şarkı</string>
@@ -814,7 +810,7 @@
     <string name="import_result_not_found">%1$d şarkı YouTube Music'te bulunamadı ve dışarıda bırakıldı.</string>
     <string name="import_result_skipped">%1$d şarkının dosyası olmaması nedeniyle atlandı.</string>
     <string name="import_failed">Aktarma tamamlanmadı</string>
-    <string name="import_invalid_file">Bu dosya geçerli bir AyushMuzic içe aktarma dosyası değil. Önce kitaplığınızı ayushmuzic.org'da dönüştürün.</string>
+    <string name="import_invalid_file">Bu dosya geçerli bir AyushMuzic içe aktarma dosyası değil. Önce kitaplığınızı github.com/jaatayushh/ayushmuzic'da dönüştürün.</string>
     <string name="analytics">İstatistikler</string>
     <string name="select_all">Tümünü seç</string>
     <string name="n_selected">%1$d seçildi</string>
@@ -1052,7 +1048,7 @@
     <string name="library_sync_logins_waiting">%1$s cihazının kabul etmesi bekleniyor. Bilgisayarda onaylayın.</string>
     <string name="library_sync_logins_declined">%1$s oturum açma bilgilerini kabul etmedi.</string>
     <string name="modified_build_title">Resmi olmayan uygulama</string>
-    <string name="modified_build_message">Başka biri tarafından değiştirilmiş ya da yeniden paketlenmiş resmi olmayan bir AyushMuzic kopyası kullanıyorsunuz. Bu kopya kullanılamaz. Resmi sürümü ayushmuzic.org'dan indirin.</string>
+    <string name="modified_build_message">Başka biri tarafından değiştirilmiş ya da yeniden paketlenmiş resmi olmayan bir AyushMuzic kopyası kullanıyorsunuz. Bu kopya kullanılamaz. Resmi sürümü github.com/jaatayushh/ayushmuzic'dan indirin.</string>
     <string name="taste_title">Senin müzik zevkin ne?</string>
     <string name="taste_invite">Yapay zekâ son 12 ayda dinlediklerinizi okuyup size anlatsın.</string>
     <string name="taste_loading_title">Müzik zevkin analiz ediliyor...</string>

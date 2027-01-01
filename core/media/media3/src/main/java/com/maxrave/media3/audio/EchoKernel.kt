@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.media3.audio
 
 import com.maxrave.domain.data.player.AudioEffects
@@ -45,7 +64,7 @@ class EchoKernel {
     private var sampleRate = 0
     private var channelCount = 0
 
-    /** The effects the taps below were derived from; compared by identity, never by value. */
+    /** The effects the taps below were derived from. */
     private var appliedEffects: AudioEffects? = null
 
     /**
@@ -156,11 +175,15 @@ class EchoKernel {
         isBypassed = true
     }
 
-    /** Re-derive the taps if — and only if — the supplied effects are a different object. */
+    /**
+     * Re-derive the taps when the delay has changed. The object is compared first, as everywhere; the
+     * delay inside it second, or every step of another effect's slider would rebuild the tap arrays here.
+     */
     fun sync(effects: AudioEffects) {
-        if (effects === appliedEffects) return
+        val previous = appliedEffects
+        if (effects === previous) return
         appliedEffects = effects
-        rebuild(effects.delay)
+        if (previous == null || previous.delay != effects.delay) rebuild(effects.delay)
     }
 
     private fun rebuild(delay: DelayEffect?) {

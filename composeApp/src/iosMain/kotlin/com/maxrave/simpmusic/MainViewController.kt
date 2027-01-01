@@ -1,5 +1,25 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic
 
+import com.maxrave.ktorext.getEngine
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Box
@@ -18,6 +38,7 @@ import coil3.compose.preferEndFirstIntrinsicSize
 import coil3.disk.DiskCache
 import coil3.request.CachePolicy
 import coil3.request.crossfade
+import com.maxrave.simpmusic.utils.MixCoverInterceptor
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import okio.Path.Companion.toPath
 import org.simpmusic.discord.configDiscord
@@ -38,7 +59,6 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.utils.VersionManager
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.darwin.Darwin
 import io.sentry.kotlin.multiplatform.Scope
 import io.sentry.kotlin.multiplatform.Sentry
 import com.maxrave.domain.data.player.PlayerError
@@ -51,12 +71,24 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.maxrave.data.dataStore.closeIosDataStores
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
+import com.maxrave.domain.mediaservice.handler.ToastType
+import com.maxrave.simpmusic.utils.ComposeResUtils
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import multiplatform.network.cmptoast.ToastGravity
+import multiplatform.network.cmptoast.showToast
+import org.jetbrains.compose.resources.getString
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.explicit_content_blocked
+import simpmusic.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
 import org.koin.core.context.loadKoinModules
 import platform.UIKit.UIDevice
+import com.maxrave.simpmusic.utils.SmallerArtworkInterceptor
 
 private var initialized = false
 
-private fun initializeIosApp() {
+/** Main thread. By the screen as it opens, or by Siri when there is none (IosSiri.kt). */
+internal fun initializeIosApp() {
     if (initialized) return
     // Already done by iosAppDidLaunch on a normal launch; it runs once per process, so this is free.
     com.maxrave.data.io.migrateIosStorage()
@@ -94,19 +126,34 @@ private fun startIosKoin() {
         loadKoinModules(viewModelModule)
     }
     // Here rather than once at launch: restartIosApp builds a new handler each time it starts Koin again.
-    getKoin().get<MediaPlayerHandler>().pushPlayerError = ::reportPlayerError
+    val handler = getKoin().get<MediaPlayerHandler>()
+    if (BuildKonfig.sentryDsnIos.isNotEmpty()) {
+        handler.pushPlayerError = ::reportPlayerError
+    }
+    handler.showToast = ::showPlayerToast
     VersionManager.initialize()
+}
+
+// The handler's toasts, worded as on Android and Desktop. The handler calls from its own threads and
+// the toast is UIKit, so it is shown from the main queue.
+private fun showPlayerToast(type: ToastType) {
+    MainScope().launch {
+        val message =
+            when (type) {
+                ToastType.ExplicitContent -> getString(Res.string.explicit_content_blocked)
+                ToastType.NotDownloaded -> ComposeResUtils.getResString(ComposeResUtils.StringType.OFFLINE_ONLY_NOT_DOWNLOADED)
+                is ToastType.PlayerError ->
+                    getString(Res.string.time_out_check_internet_connection_or_change_piped_instance_in_settings, type.error)
+                is ToastType.SponsorBlockSkip ->
+                    ComposeResUtils.getResString(ComposeResUtils.StringType.SPONSOR_BLOCK_SKIP, type.category)
+            }
+        showToast(message, ToastGravity.Bottom)
+    }
 }
 
 // As Android's crashlytics pushPlayerError: the stack trace when the player gave one; otherwise the old
 // message, so those issues keep grouping. Sent with crash reports, whatever the usage-statistics switch says.
 private fun reportPlayerError(error: PlayerError) {
-    com.maxrave.simpmusic.telemetry.AyushMuzicTelemetry.reportPlayerError(
-        errorMessage = "Player Error: ${error.message}, code: ${error.errorCode}, code name: ${error.errorCodeName}",
-        stackTrace = "PlayerErrorCode: ${error.errorCode}",
-        sourceFile = "IosAvPlayer.kt",
-    )
-    if (BuildKonfig.sentryDsnIos.isEmpty()) return
     val tags: (Scope) -> Unit = { scope -> Telemetry.playerErrorTags(error).forEach { (key, value) -> scope.setTag(key, value) } }
     val cause = error.cause
     if (cause != null) {
@@ -158,8 +205,10 @@ fun MainViewController(): platform.UIKit.UIViewController {
             ImageLoader
                 .Builder(context)
                 .components {
+                    add(MixCoverInterceptor())
+                    add(SmallerArtworkInterceptor())
                     add(NetworkFirstInterceptor { imageLoader })
-                    add(KtorNetworkFetcherFactory(HttpClient(Darwin)))
+                    add(KtorNetworkFetcherFactory(HttpClient(getEngine())))
                 }.diskCachePolicy(CachePolicy.ENABLED)
                 .networkCachePolicy(CachePolicy.ENABLED)
                 .diskCache(
@@ -189,18 +238,8 @@ fun MainViewController(): platform.UIKit.UIViewController {
         CompositionLocalProvider(LocalViewModelStoreOwner provides viewModels) {
         var preferencesReady by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
-            // Music is unavailable in some system regions. Apply the app's supported region
-            // and language before Home launches requests, without blocking the main thread.
-            val settings = getKoin().get<DataStoreManager>()
-            // The UI speaks the language iOS picked for the app; YouTube must answer in the same
-            // one, or a song's type label ("Song" against the UI's "Bài hát") is read as its artist.
-            // Android's MainActivity keeps the stored language in step with the UI the same way.
-            iosUiLanguageCode()?.let { code ->
-                if (code != settings.language.first()) settings.putString(SELECTED_LANGUAGE, code)
-            }
-            getKoin().get<YouTube>().locale = YouTubeLocale(
-                settings.location.first(), settings.language.first().take(2),
-            )
+            // Before Home launches requests, without blocking the main thread.
+            applyIosLocale()
             preferencesReady = true
         }
         if (preferencesReady) {
@@ -211,6 +250,19 @@ fun MainViewController(): platform.UIKit.UIViewController {
         }
         }
     }
+}
+
+/** Music is unavailable in some system regions, so YouTube is asked for the app's supported region and language. */
+internal suspend fun applyIosLocale() {
+    val settings = getKoin().get<DataStoreManager>()
+    // The UI speaks the language iOS picked for the app; YouTube must answer in the same
+    // one, or a song's type label ("Song" against the UI's "Bài hát") is read as its artist.
+    // Android's MainActivity keeps the stored language in step with the UI the same way.
+    iosUiLanguageCode()?.let { code ->
+        if (code != settings.language.first()) settings.putString(SELECTED_LANGUAGE, code)
+    }
+    getKoin().get<YouTube>().locale =
+        YouTubeLocale(settings.location.first(), settings.language.first().take(2))
 }
 
 /** The supported language the UI is shown in: iOS's first preferred language for the app, exact match first. */

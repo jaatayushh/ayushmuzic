@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.media3.di
 
 import android.app.Activity
@@ -21,6 +40,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -42,6 +62,7 @@ import androidx.media3.extractor.mp4.FragmentedMp4Extractor
 import androidx.media3.extractor.mp4.Mp4Extractor
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import com.maxrave.common.AppIdentity
 import com.maxrave.common.Config.CANVAS_CACHE
 import com.maxrave.common.Config.DOWNLOAD_CACHE
 import com.maxrave.common.Config.MAIN_PLAYER
@@ -55,6 +76,7 @@ import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.player.MediaPlayerInterface
 import com.maxrave.domain.repository.CacheRepository
+import com.maxrave.domain.repository.CarRepository
 import com.maxrave.domain.repository.HomeRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.PlaylistRepository
@@ -63,6 +85,7 @@ import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.logger.Logger
 import com.maxrave.media3.cast.CastHandoffManager
+import com.maxrave.media3.lancast.LanCastHandoff
 import com.maxrave.media3.waveform.WaveformReader
 import com.maxrave.media3.cast.CastStreamResolver
 import com.maxrave.media3.exoplayer.CrossfadeExoPlayerAdapter
@@ -84,6 +107,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import com.maxrave.ktorext.network.applyAppNetwork
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import org.koin.android.ext.koin.androidApplication
@@ -93,8 +117,8 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.simpmusic.cast.initCast
 import org.simpmusic.cast.wrapWithCastPlayer
-import java.net.Proxy
 import kotlin.time.Duration.Companion.seconds
+import com.maxrave.common.ITAG
 
 /**
  * Required repository first initialization
@@ -153,6 +177,7 @@ private val mediaServiceModule =
                 databaseProvider = get(),
                 streamRepository = get(),
                 songRepository = get(),
+                inProcess = get<AppIdentity>().isWatch,
             )
         }
 
@@ -198,7 +223,7 @@ private val mediaServiceModule =
                 context = androidContext(),
                 dataSourceFactory =
                     provideResolvingDataSourceFactory(
-                        provideCacheDataSource(get(named(DOWNLOAD_CACHE)), get(named(PLAYER_CACHE)), androidContext(), provideProxy(get())),
+                        provideCacheDataSource(get(named(DOWNLOAD_CACHE)), get(named(PLAYER_CACHE)), androidContext()),
                         get(named(DOWNLOAD_CACHE)),
                         get(named(PLAYER_CACHE)),
                         get(),
@@ -218,6 +243,7 @@ private val mediaServiceModule =
                 audioAttributes = get(),
                 streamRepository = get(),
                 waveformReader = get(),
+                lean = get<AppIdentity>().isWatch,
             )
         }
 
@@ -229,6 +255,14 @@ private val mediaServiceModule =
                 sessionPlayer = get(qualifier = named(MAIN_PLAYER)),
                 resolver = CastStreamResolver(get(), get()),
                 coroutineScope = get(qualifier = named(SERVICE_SCOPE)),
+            ).also { it.start() }
+        }
+
+        // DLNA, Sonos and FCast: in every build, no GMS.
+        single<LanCastHandoff>(createdAtStart = true) {
+            LanCastHandoff(
+                adapter = get<MediaPlayerInterface>() as CrossfadeExoPlayerAdapter,
+                scope = get(qualifier = named(SERVICE_SCOPE)),
             ).also { it.start() }
         }
 
@@ -245,6 +279,7 @@ private val mediaServiceModule =
                 get<HomeRepository>(),
                 get<StreamRepository>(),
                 get<DataStoreManager>(),
+                get<CarRepository>(),
             )
         }
 
@@ -326,16 +361,33 @@ private fun provideResolvingDataSourceFactory(
         var dataSpecReturn: DataSpec = dataSpec
         var resolved = false
         runBlocking(Dispatchers.IO) {
+            // A song with bytes already in the cache stays in the quality they were stored in: one
+            // cache file must not hold two qualities, whatever the network is now.
+            // Bytes of a paused or unfinished download count too: the download cache is read first, ahead
+            // of the player cache, so its stream (recorded in its own metadata) is the one to continue.
+            val partlyDownloaded = downloadCache.getCachedSpans(mediaId).isNotEmpty()
+            val partlyCached = partlyDownloaded || playerCache.getCachedSpans(mediaId).isNotEmpty()
+            val itagSource = if (partlyDownloaded) downloadCache else playerCache
             if (mediaId.contains(MERGING_DATA_TYPE.VIDEO)) {
                 val id = mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
+                // The song's row carries a video URL picked for the network at its last resolution, which
+                // can be another quality than the bytes already cached: only the same itag may go on them.
+                val cachedItag = if (partlyCached) cachedStreamItag(itagSource, mediaId) else null
                 streamRepository.getNewFormat(id).lastOrNull()?.let {
                     val videoUrl = it.videoUrl
-                    if (videoUrl != null && it.expiredTime > now()) {
+                    val usable =
+                        if (partlyCached) {
+                            cachedItag == null || itagOfUrl(videoUrl.orEmpty()) == cachedItag
+                        } else {
+                            streamRepository.storedFormatFitsNetwork(dataStoreManager, id, isVideo = true)
+                        }
+                    if (videoUrl != null && it.expiredTime > now() && usable) {
                         Logger.d("Stream", videoUrl)
                         Logger.d("Stream", "Video from format")
                         val is403Url = streamRepository.is403Url(videoUrl).firstOrNull() != false
                         Logger.d("Stream", "is 403 $is403Url")
                         if (!is403Url) {
+                            if (!partlyCached) recordCachedStreamItag(playerCache, mediaId, videoUrl)
                             dataSpecReturn = dataSpec.withUri(videoUrl.toUri()).subrange(dataSpec.uriPositionOffset, chunkLength)
                             resolved = true
                             return@runBlocking
@@ -348,22 +400,40 @@ private fun provideResolvingDataSourceFactory(
                         id,
                         isDownloading = false,
                         isVideo = true,
+                        keepItag =
+                            if (partlyCached) {
+                                cachedItag ?: streamRepository.getNewFormat(mediaId).lastOrNull()?.itag?.takeIf { it in ITAG.VIDEO }
+                            } else {
+                                null
+                            },
                     ).lastOrNull()
                     ?.let {
                         Logger.d("Stream", it)
                         Logger.d("Stream", "Video")
+                        if (!partlyCached) recordCachedStreamItag(playerCache, mediaId, it)
                         dataSpecReturn = dataSpec.withUri(it.toUri()).subrange(dataSpec.uriPositionOffset, chunkLength)
                         resolved = true
                     }
             } else {
-                streamRepository.getNewFormat(mediaId).lastOrNull()?.let {
+                val stored = streamRepository.getNewFormat(mediaId).lastOrNull()
+                // The stream the cached bytes are in, as recorded when they started: the format row is
+                // shared with downloads, which may have rewritten it with another quality since.
+                val cachedItag = if (partlyCached) cachedStreamItag(itagSource, mediaId) else null
+                stored?.let {
                     val audioUrl = it.audioUrl
-                    if (audioUrl != null && it.expiredTime > now()) {
+                    val usable =
+                        if (partlyCached) {
+                            cachedItag == null || itagOfUrl(audioUrl.orEmpty()) == cachedItag
+                        } else {
+                            streamRepository.storedFormatFitsNetwork(dataStoreManager, mediaId, isVideo = false)
+                        }
+                    if (audioUrl != null && it.expiredTime > now() && usable) {
                         Logger.d("Stream", audioUrl)
                         Logger.d("Stream", "Audio from format")
                         val is403Url = streamRepository.is403Url(audioUrl).firstOrNull() != false
                         Logger.d("Stream", "is 403 $is403Url")
                         if (!is403Url) {
+                            if (!partlyCached) recordCachedStreamItag(playerCache, mediaId, audioUrl)
                             dataSpecReturn = dataSpec.withUri(audioUrl.toUri()).subrange(dataSpec.uriPositionOffset, chunkLength)
                             resolved = true
                             return@runBlocking
@@ -376,10 +446,12 @@ private fun provideResolvingDataSourceFactory(
                         mediaId,
                         isDownloading = false,
                         isVideo = false,
+                        keepItag = if (partlyCached) (cachedItag ?: stored?.itag)?.takeIf { it !in ITAG.VIDEO } else null,
                     ).lastOrNull()
                     ?.let {
                         Logger.d("Stream", it)
                         Logger.d("Stream", "Audio")
+                        if (!partlyCached) recordCachedStreamItag(playerCache, mediaId, it)
                         dataSpecReturn = dataSpec.withUri(it.toUri()).subrange(dataSpec.uriPositionOffset, chunkLength)
                         resolved = true
                     }
@@ -430,7 +502,6 @@ private fun provideMediaSourceFactory(
                 downloadCache,
                 playerCache,
                 context,
-                provideProxy(dataStoreManager),
             ),
             downloadCache,
             playerCache,
@@ -440,18 +511,6 @@ private fun provideMediaSourceFactory(
         ),
         provideExtractorFactory(),
     ).setLoadErrorHandlingPolicy(LiveStreamAwareLoadErrorHandlingPolicy())
-
-/** The proxy the user configured, for every HTTP source the player opens. */
-private fun provideProxy(dataStoreManager: DataStoreManager): Proxy? =
-    dataStoreManager.getJVMProxy()?.let {
-        Proxy(
-            when (it.type) {
-                DataStoreManager.ProxyType.PROXY_TYPE_HTTP -> Proxy.Type.HTTP
-                DataStoreManager.ProxyType.PROXY_TYPE_SOCKS -> Proxy.Type.SOCKS
-            },
-            java.net.InetSocketAddress(it.host, it.port),
-        )
-    }
 
 /**
  * HLS for live broadcasts. The playlist placeholder is resolved through the same getStream every
@@ -464,7 +523,7 @@ private fun provideLiveStreamMediaSourceFactory(
     dataStoreManager: DataStoreManager,
 ): HlsMediaSource.Factory =
     HlsMediaSource.Factory(
-        liveStreamDataSourceFactory(provideHttpDataSourceFactory(context, provideProxy(dataStoreManager))) { videoId ->
+        liveStreamDataSourceFactory(provideHttpDataSourceFactory(context)) { videoId ->
             runBlocking(Dispatchers.IO) {
                 streamRepository
                     .getStream(
@@ -533,7 +592,6 @@ private fun provideCacheDataSource(
     downloadCache: SimpleCache,
     playerCache: SimpleCache,
     context: Context,
-    proxy: Proxy? = null,
 ): CacheDataSource.Factory =
     CacheDataSource
         .Factory()
@@ -542,26 +600,26 @@ private fun provideCacheDataSource(
             CacheDataSource
                 .Factory()
                 .setCache(playerCache)
-                .setUpstreamDataSourceFactory(provideHttpDataSourceFactory(context, proxy)),
+                .setUpstreamDataSourceFactory(provideHttpDataSourceFactory(context)),
         ).setCacheWriteDataSinkFactory(null)
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
-/** The network underneath every player source: OkHttp behind the user's proxy, with header logging. */
+/**
+ * The network underneath every player source: OkHttp with the app's network settings, with header
+ * logging. The proxy comes from applyAppNetwork's selector, read per connection: a fixed `.proxy()`
+ * here would keep the proxy saved when the player was built, through any later change or switch-off.
+ */
 @UnstableApi
-private fun provideHttpDataSourceFactory(
-    context: Context,
-    proxy: Proxy?,
-): DataSource.Factory =
+private fun provideHttpDataSourceFactory(context: Context): DataSource.Factory =
     DefaultDataSource.Factory(
         context,
         OkHttpDataSource.Factory(
             OkHttpClient
                 .Builder()
+                .applyAppNetwork()
                 .connectTimeout(30.seconds)
                 .readTimeout(30.seconds)
-                .proxy(
-                    proxy,
-                ).addInterceptor(
+                .addInterceptor(
                     HttpLoggingInterceptor()
                         .apply {
                             level = HttpLoggingInterceptor.Level.HEADERS
@@ -648,4 +706,25 @@ fun setServiceActivitySession(
     musicService: IBinder?,
 ) {
     (musicService as? SimpleMediaService.MusicBinder)?.setActivitySession(context, cls)
+}
+
+private const val CACHED_ITAG_KEY = "simpmusic_itag"
+
+/** The itag a googlevideo URL names in its query, or null. */
+internal fun itagOfUrl(url: String): Int? = Regex("[?&]itag=(\\d+)").find(url)?.groupValues?.get(1)?.toIntOrNull()
+
+/** The itag of the bytes cached under [key], audio or video, as recorded when they started; null if unknown. */
+internal fun cachedStreamItag(
+    cache: SimpleCache,
+    key: String,
+): Int? = cache.getContentMetadata(key).get(CACHED_ITAG_KEY, -1L).takeIf { it >= 0 }?.toInt()
+
+/** Records the itag of [url] for [key] as its cache starts, in the cache's own index so it survives a restart. */
+internal fun recordCachedStreamItag(
+    cache: SimpleCache,
+    key: String,
+    url: String,
+) {
+    val itag = itagOfUrl(url) ?: return
+    runCatching { cache.applyContentMetadataMutations(key, ContentMetadataMutations().set(CACHED_ITAG_KEY, itag.toLong())) }
 }

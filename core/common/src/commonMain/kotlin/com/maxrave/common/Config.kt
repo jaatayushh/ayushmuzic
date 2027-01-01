@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 @file:Suppress("ktlint:standard:class-naming")
 
 package com.maxrave.common
@@ -310,6 +329,31 @@ object ITAG {
             AUDIO_OPUS_HIGH -> AUDIO_AAC_HIGH
             AUDIO_AAC_HIGH -> AUDIO_OPUS_HIGH
             else -> null
+        }
+
+    /** HE-AAC ~48 kbps, adaptive audio: the AAC step for "Low" where only AAC can be decoded (iOS). */
+    const val AUDIO_AAC_LOW: Int = 139
+
+    /** AAC-LC ~128 kbps, adaptive audio: the AAC step for "Medium" where only AAC can be decoded (iOS). */
+    const val AUDIO_AAC_MEDIUM: Int = 140
+
+    /**
+     * The AAC rendition of the step an audio itag stands for, for a player that decodes AAC only
+     * (AVFoundation). Not part of [AUDIO]: Android and Desktop never ask for these.
+     */
+    fun aacStepOf(itag: Int): Int =
+        when (itag) {
+            AUDIO_OPUS_LOW, AUDIO_AAC_LOW -> AUDIO_AAC_LOW
+            AUDIO_OPUS_MEDIUM, AUDIO_AAC_MEDIUM -> AUDIO_AAC_MEDIUM
+            else -> AUDIO_AAC_HIGH
+        }
+
+    /** The nominal rate of an AAC step from [aacStepOf], in kbps. */
+    fun aacKbpsOf(itag: Int): Int =
+        when (aacStepOf(itag)) {
+            AUDIO_AAC_LOW -> 48
+            AUDIO_AAC_MEDIUM -> 128
+            else -> 256
         }
 }
 
@@ -645,6 +689,10 @@ object MEDIA_CUSTOM_COMMAND {
     // Android Auto (Car App Library): asks the session for its platform token
     const val GET_PLATFORM_TOKEN = "get_platform_token"
     const val KEY_PLATFORM_TOKEN = "platform_token"
+
+    // Android Auto: adds the playing song to the Quick-add playlist; the reply carries KEY_MESSAGE
+    const val QUICK_ADD = "quick_add"
+    const val KEY_MESSAGE = "message"
 }
 
 object MEDIA_NOTIFICATION {
@@ -672,10 +720,6 @@ const val LOCAL_PLAYLIST_ID_SAVED_QUEUE = "LOCAL_PLAYLIST_ID_SAVED_QUEUE"
 const val LOCAL_PLAYLIST_ID_DOWNLOADED = "LOCAL_PLAYLIST_ID_DOWNLOADED"
 const val LOCAL_PLAYLIST_ID_LIKED = "LOCAL_PLAYLIST_ID_LIKED"
 const val LOCAL_PLAYLIST_ID = "LOCAL_PLAYLIST_ID"
-const val ASC = "ASC"
-const val DESC = "DESC"
-const val CUSTOM_ORDER = "CUSTOM_ORDER"
-const val TITLE = "TITLE"
 
 object MERGING_DATA_TYPE {
     const val SONG = "Song"

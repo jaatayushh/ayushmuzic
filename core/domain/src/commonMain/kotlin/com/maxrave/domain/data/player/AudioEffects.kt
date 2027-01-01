@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.domain.data.player
 
 import kotlin.math.ceil
@@ -193,18 +212,24 @@ data class ReverbEffect(
 )
 
 /**
- * Both audio effects as one value, which is what [com.maxrave.domain.mediaservice.player.MediaPlayerInterface.setAudioEffects]
+ * Every audio effect as one value, which is what [com.maxrave.domain.mediaservice.player.MediaPlayerInterface.setAudioEffects]
  * takes.
  *
  * A `null` member means that effect is off — not "on at zero" — so a backend can drop the filter
  * out of its chain entirely rather than paying for a no-op convolution on every buffer. Carrying
- * both in one object also means enabling one and disabling the other is a single write, which
+ * them in one object also means enabling one and disabling the other is a single write, which
  * matters because Android reads this field per buffer and would otherwise be able to observe a
  * half-applied change.
  */
 data class AudioEffects(
     val delay: DelayEffect?,
     val reverb: ReverbEffect?,
+    val modulation: ModulationEffect? = null,
+    /** How hard the overdrive pushes, `0..1`; null below [Distortion.MIN_AMOUNT]. */
+    val distortion: Float? = null,
+    val crossfeed: CrossfeedLevel? = null,
+    val night: NightLevel? = null,
+    val output: OutputMix? = null,
 ) {
     companion object {
         /** Nothing applied; hands every backend back to its plain path. */

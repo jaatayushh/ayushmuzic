@@ -1,7 +1,36 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.data.repository
 
 import com.maxrave.data.db.datasource.AnalyticsDatasource
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
+import com.maxrave.domain.data.model.analytics.ListeningSession
+import com.maxrave.domain.data.model.analytics.listeningSessions
+import com.maxrave.domain.data.model.analytics.sessionsOf
+import com.maxrave.domain.data.model.analytics.GenreStats
+import com.maxrave.domain.data.entities.analytics.query.ArtistListening
+import com.maxrave.data.genre.SongGenreFetcher
 import com.maxrave.domain.data.entities.analytics.PlaybackEventEntity
+import com.maxrave.domain.data.entities.analytics.query.SongPlaySample
 import com.maxrave.domain.data.entities.analytics.query.TopPlayedAlbum
 import com.maxrave.domain.data.entities.analytics.query.TopPlayedArtist
 import com.maxrave.domain.data.entities.analytics.query.TopPlayedArtistTime
@@ -26,10 +55,54 @@ import kotlin.math.sqrt
 import kotlin.time.ExperimentalTime
 
 private const val TAG = "AnalyticsRepositoryImpl"
+private const val GENRE_FILL_PARALLEL = 3
 
 internal class AnalyticsRepositoryImpl(
     private val analyticsDatasource: AnalyticsDatasource,
+    private val genreFetcher: SongGenreFetcher,
 ) : AnalyticsRepository {
+    override suspend fun getGenreStats(
+        startTimestamp: LocalDateTime,
+        endTimestamp: LocalDateTime,
+    ): GenreStats =
+        withContext(Dispatchers.IO) {
+            GenreStats.from(analyticsDatasource.getSongPlaysWithGenresInRange(startTimestamp, endTimestamp))
+        }
+
+    override suspend fun fillMissingGenres(
+        startTimestamp: LocalDateTime,
+        endTimestamp: LocalDateTime,
+        limit: Int,
+        onProgress: suspend (remaining: Int) -> Unit,
+    ) {
+        // Most played first (the query orders by plays), only songs with a row to write to.
+        val missing =
+            withContext(Dispatchers.IO) {
+                analyticsDatasource
+                    .getSongPlaysWithGenresInRange(startTimestamp, endTimestamp)
+                    .filter { it.hasSong && it.genres == null }
+                    .take(limit)
+                    .map { it.videoId }
+            }
+        if (missing.isEmpty()) return
+        var remaining = missing.size
+        onProgress(remaining)
+        // Three at a time: each request is about 38 KB and 0.6 s (measured 2026-12-12).
+        missing.chunked(GENRE_FILL_PARALLEL).forEach { batch ->
+            coroutineScope {
+                batch.map { videoId -> async { genreFetcher.lookUp(videoId) } }.awaitAll()
+            }
+            remaining -= batch.size
+            onProgress(remaining)
+        }
+    }
+
+    override fun getArtistListening(channelId: String): Flow<ArtistListening> =
+        analyticsDatasource.getArtistListening(channelId).flowOn(Dispatchers.IO)
+
+    override fun getArtistTopSong(channelId: String): Flow<TopPlayedTracks?> =
+        analyticsDatasource.getArtistTopSong(channelId).flowOn(Dispatchers.IO)
+
     override suspend fun insertPlaybackEvent(
         videoId: String,
         channelIds: List<String>,
@@ -168,6 +241,19 @@ internal class AnalyticsRepositoryImpl(
             )
         }.flowOn(Dispatchers.IO)
 
+    override suspend fun getPlays(
+        startTimestamp: LocalDateTime,
+        endTimestamp: LocalDateTime,
+    ): List<SongPlaySample> = withContext(Dispatchers.IO) { analyticsDatasource.getSongPlaysInRange(startTimestamp, endTimestamp) }
+
+    override suspend fun getListeningSessions(
+        startTimestamp: LocalDateTime,
+        endTimestamp: LocalDateTime,
+    ): List<ListeningSession> =
+        withContext(Dispatchers.IO) {
+            sessionsOf(analyticsDatasource.getSongPlaysInRange(startTimestamp, endTimestamp)).asReversed()
+        }
+
     override suspend fun getListeningYear(year: Int): ListeningYear =
         withContext(Dispatchers.IO) {
             val start = LocalDate(year, 1, 1).atTime(0, 0)
@@ -201,6 +287,7 @@ internal class AnalyticsRepositoryImpl(
                 listened += sample.listenedSecond
             }
             val busiest = perDay.maxByOrNull { it.value }
+            val sessions = listeningSessions(samples)
 
             val distinctTracks = analyticsDatasource.getDistinctTrackCountInRange(startTimestamp, endTimestamp)
             val distinctAlbums = analyticsDatasource.getDistinctAlbumCountInRange(startTimestamp, endTimestamp)
@@ -223,6 +310,11 @@ internal class AnalyticsRepositoryImpl(
                 playsByHour = hours.toList(),
                 decades = decades.map { DecadePlays(it.decade, it.playCount) },
                 datedPlays = datedPlays,
+                sessions = sessions.count,
+                longestSessionSeconds = sessions.longestSeconds,
+                longestSessionDay = sessions.longestDay,
+                longestSessionFirstPlay = sessions.longestFirstPlay,
+                longestSessionLastPlay = sessions.longestLastPlay,
                 fingerprint =
                     fingerprintOf(
                         dailyCounts = perDay.values.toList(),

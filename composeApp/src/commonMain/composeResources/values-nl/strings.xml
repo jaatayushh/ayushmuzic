@@ -145,7 +145,7 @@
     <string name="developer_blog">Ontwikkelaarsblog</string>
     <string name="developer_blog_tagline">Ontwikkelnotities, tutorials &amp; achter de schermen</string>
     <string name="blog_promo_title">Iets nieuws van de ontwikkelaar</string>
-    <string name="blog_promo_message">Ik heb net de AyushMuzic-blog gelanceerd op ayushmuzic.org — met het verhaal achter AyushMuzic, diepgaande artikelen over muziektechnologie en technische notities. Lees hem eens als je nieuwsgierig bent ✨</string>
+    <string name="blog_promo_message">Ik heb net de AyushMuzic-blog gelanceerd op github.com/jaatayushh/ayushmuzic — met het verhaal achter AyushMuzic, diepgaande artikelen over muziektechnologie en technische notities. Lees hem eens als je nieuwsgierig bent ✨</string>
     <string name="visit_blog">Naar de blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Titel</string>
@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Deze actie wist de spelercache. Doorgaan?</string>
     <string name="quality_video">Videokwaliteit</string>
     <string name="add_to_queue">Toevoegen aan wachtrij</string>
-    <string name="add_to_queue_disabled_radio">Toevoegen aan wachtrij (uitgeschakeld tijdens radio of mix)</string>
-    <string name="add_to_queue_disabled_endless">Toevoegen aan wachtrij (uitgeschakeld als eindeloze wachtrij aan staat)</string>
     <string name="download_disabled_live">Downloaden (uitgeschakeld voor livestreams)</string>
     <string name="added_to_queue">Toegevoegd aan wachtrij</string>
     <string name="new_release">Nieuwe release</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Songteksten van LRCLIB</string>
     <string name="sync_first">Synchroniseer deze afspeellijst eerst met YouTube Music</string>
     <string name="endless_queue">Eindeloze wachtrij</string>
-    <string name="continue_playing">Verder afspelen</string>
     <string name="continue_playing_endless_subtitle">Voegt automatisch vergelijkbare nummers toe als de wachtrij op is</string>
     <string name="do_not_show_again">Niet meer tonen</string>
     <string name="auto_check_for_update">Automatisch controleren op updates</string>
@@ -562,7 +559,6 @@
     <string name="ai_api_key">Je AI-API-sleutel</string>
     <string name="invalid_api_key">Ongeldige API-sleutel</string>
     <string name="custom_ai_model_id">Aangepaste AI-model-ID</string>
-    <string name="default_models">Standaardmodellen zijn "gemini-2.0-flash" en "gpt-4o"</string>
     <string name="invalid">Ongeldig</string>
     <string name="ai_model_id_required">Vereist voor deze provider</string>
     <string name="default_model_kilo">Standaardmodel is "kilo-auto/free"</string>
@@ -806,7 +802,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Afspeellijsten importeren</string>
     <string name="import_playlists_from_other_apps">Afspeellijsten importeren uit een andere app</string>
-    <string name="import_data_intro">Importeren haalt afspeellijsten binnen die zijn geconverteerd vanuit Spotify, Apple Music of een andere YT Music-client, inclusief afspeellijsten en albums via een Spotify- of Apple Music-link.\nConversietool: https://www.ayushmuzic.org/tools\nIn AyushMuzic kunnen alleen afspeellijstbestanden in ons eigen formaat worden geïmporteerd</string>
+    <string name="import_data_intro">Importeren haalt afspeellijsten binnen die zijn geconverteerd vanuit Spotify, Apple Music of een andere YT Music-client, inclusief afspeellijsten en albums via een Spotify- of Apple Music-link.\nConversietool: https://github.com/jaatayushh/ayushmuzic\nIn AyushMuzic kunnen alleen afspeellijstbestanden in ons eigen formaat worden geïmporteerd</string>
     <string name="import_reading_file">Bestand lezen…</string>
     <string name="import_progress_matching">Nummers zoeken op YouTube Music: %1$d van %2$d</string>
     <string name="import_progress_songs">%1$d van %2$d nummers</string>
@@ -814,7 +810,7 @@
     <string name="import_result_not_found">%1$d nummers zijn niet gevonden op YouTube Music en zijn weggelaten.</string>
     <string name="import_result_skipped">%1$d items overgeslagen omdat hun nummer in het bestand ontbrak.</string>
     <string name="import_failed">Importeren mislukt</string>
-    <string name="import_invalid_file">Dit is geen geldig AyushMuzic-importbestand. Converteer je bibliotheek eerst op ayushmuzic.org.</string>
+    <string name="import_invalid_file">Dit is geen geldig AyushMuzic-importbestand. Converteer je bibliotheek eerst op github.com/jaatayushh/ayushmuzic.</string>
     <string name="analytics">Statistieken</string>
     <string name="select_all">Alles selecteren</string>
     <string name="n_selected">%1$d geselecteerd</string>
@@ -1052,7 +1048,7 @@
     <string name="library_sync_logins_waiting">Wachten tot %1$s accepteert. Bevestig op de computer.</string>
     <string name="library_sync_logins_declined">%1$s heeft de logins niet geaccepteerd.</string>
     <string name="modified_build_title">Niet-officiële app</string>
-    <string name="modified_build_message">Je gebruikt een niet-officiële kopie van AyushMuzic die door iemand anders is aangepast of opnieuw verpakt. Deze kan niet worden gebruikt. Download de officiële versie van ayushmuzic.org.</string>
+    <string name="modified_build_message">Je gebruikt een niet-officiële kopie van AyushMuzic die door iemand anders is aangepast of opnieuw verpakt. Deze kan niet worden gebruikt. Download de officiële versie van github.com/jaatayushh/ayushmuzic.</string>
     <string name="taste_title">Wat is je muzieksmaak?</string>
     <string name="taste_invite">Laat AI je luistergedrag van de afgelopen 12 maanden lezen en het je vertellen.</string>
     <string name="taste_loading_title">Je muzieksmaak lezen…</string>

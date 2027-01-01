@@ -145,7 +145,7 @@
     <string name="developer_blog">Blog degli sviluppatori</string>
     <string name="developer_blog_tagline">Leggi le note degli sviluppatori, i tutorial e i dietro le quinte</string>
     <string name="blog_promo_title">Novità dagli sviluppatori</string>
-    <string name="blog_promo_message">Ho appena lanciato un blog su ayushmuzic.org — condividendo la storia dietro AyushMuzic, riflessioni sulle tecnologie musicali e note d'ingegneria. Dagli una lettura se ti va ✨</string>
+    <string name="blog_promo_message">Ho appena lanciato un blog su github.com/jaatayushh/ayushmuzic — condividendo la storia dietro AyushMuzic, riflessioni sulle tecnologie musicali e note d'ingegneria. Dagli una lettura se ti va ✨</string>
     <string name="visit_blog">Visita il blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Titolo</string>
@@ -278,6 +278,16 @@
     <string name="update_playlist">Aggiorna la playlist da YouTube Music</string>
     <string name="backup_create_success">Copia di sicurezza creata con successo</string>
     <string name="backup_create_failed">Duplicazione non riuscita</string>
+    <string name="lyrics_sources">Fonti del testo</string>
+    <string name="lyrics_sources_off">Tutte le fonti sono disattivate</string>
+    <string name="log_in_to_spotify_first">Accedi prima a Spotify</string>
+    <string name="prefer_word_by_word">Preferenza di parola per parola</string>
+    <string name="prefer_word_by_word_description">Continua a scorrere l'elenco se una fonte offre solo testi sincronizzati con la musica</string>
+    <string name="find_other_lyrics">Trova un altro testo</string>
+    <string name="use_these_lyrics">Usa questo testo</string>
+    <string name="back_to_automatic_lyrics">Torna al testo automatico</string>
+    <string name="find_lyrics_nothing">Nessun testo trovato. Prova a cambiare il titolo o l'artista.</string>
+    <string name="find_lyrics_no_answer">Nessuna risposta da %1$s</string>
     <string name="use_ai_translation">Usa la traduzione di testi con l'IA</string>
     <string name="use_ai_translation_description">Abilita la traduzione dei testi utilizzando l'IA</string>
     <string name="translation_language">Lingua di traduzione</string>
@@ -325,8 +335,6 @@
     <string name="play_video_instead_of_audio_warning">Questa azione eliminerà la cache del lettore. Continuare?</string>
     <string name="quality_video">Qualità video</string>
     <string name="add_to_queue">Aggiungi alla coda</string>
-    <string name="add_to_queue_disabled_radio">Aggiungi alla coda (disabilitato mentre è in riproduzione una radio o un mix)</string>
-    <string name="add_to_queue_disabled_endless">Aggiungi alla coda (disabilitato quando la coda infinita è abilitata)</string>
     <string name="download_disabled_live">Download (disabilitato per gli stream in diretta)</string>
     <string name="added_to_queue">Aggiunto alla coda</string>
     <string name="new_release">Nuova versione</string>
@@ -513,9 +521,9 @@
     <string name="proxy_password_message">Inserisci la tua password proxy (opzionale)</string>
     <string name="five_seconds">Cinque secondi</string>
     <string name="lyrics_provider_lrc">Testi forniti da LRCLIB</string>
+    <string name="lyrics_provided_by">Testo fornito da %1$s</string>
     <string name="sync_first">Sincronizza prima questa playlist con YouTube Music</string>
     <string name="endless_queue">Coda infinita</string>
-    <string name="continue_playing">Riproduzione continua</string>
     <string name="continue_playing_endless_subtitle">Aggiunge automaticamente brani simili alla fine della coda</string>
     <string name="do_not_show_again">Non mostrare più</string>
     <string name="auto_check_for_update">Controllo automatico degli aggiornamenti</string>
@@ -562,7 +570,6 @@
     <string name="ai_api_key">La tua chiave API IA</string>
     <string name="invalid_api_key">Chiave API non valida</string>
     <string name="custom_ai_model_id">ID modello IA personalizzato</string>
-    <string name="default_models">I modelli predefiniti sono "gemini-2.0-flash" e "gpt-4o"</string>
     <string name="invalid">Non valido</string>
     <string name="ai_model_id_required">Richiesto per questo provider</string>
     <string name="default_model_kilo">Il modello predefinito è "kilo-auto/free"</string>
@@ -647,6 +654,10 @@
     <string name="scroll_long_text_description">I titoli e i nomi troppo lunghi per stare su una sola riga scorrono in orizzontale. Disattiva questa opzione per mantenerli fissi</string>
     <string name="use_system_font">Usa carattere di sistema</string>
     <string name="use_system_font_description">Mostra testo nel carattere del dispositivo invece che Poppins</string>
+    <string name="text_size">Dimensione del testo</string>
+    <string name="text_size_small">Piccolo</string>
+    <string name="text_size_default">Predefinito</string>
+    <string name="text_size_large">Grande</string>
     <string name="your_library">La tua libreria</string>
     <string name="play_explicit_content">Riproduci contenuti espliciti</string>
     <string name="play_explicit_content_description">Abilita la riproduzione di contenuti espliciti</string>
@@ -806,7 +817,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Importa playlist</string>
     <string name="import_playlists_from_other_apps">Importa playlist da un'altra app</string>
-    <string name="import_data_intro">Importa le playlist convertite da Spotify, Apple Music o da un'altra app client YT Music, comprese playlist e album da un link di Spotify o Apple Music.\nStrumento di conversione: https://www.ayushmuzic.org/tools\nIn AyushMuzic si possono importare solo file di playlist nel nostro formato</string>
+    <string name="import_data_intro">Importa le playlist convertite da Spotify, Apple Music o da un'altra app client YT Music, comprese playlist e album da un link di Spotify o Apple Music.\nStrumento di conversione: https://github.com/jaatayushh/ayushmuzic\nIn AyushMuzic si possono importare solo file di playlist nel nostro formato</string>
     <string name="import_reading_file">Lettura del file in corso...</string>
     <string name="import_progress_matching">Ricerca dei brani su YouTube Music: %1$d su %2$d</string>
     <string name="import_progress_songs">%1$d su %2$d brani</string>
@@ -814,7 +825,7 @@
     <string name="import_result_not_found">%1$d brani non sono stati trovati su YouTube Music e sono stati esclusi.</string>
     <string name="import_result_skipped">%1$d voci sono state saltate perché la loro canzone mancava dal file.</string>
     <string name="import_failed">Importo fallito</string>
-    <string name="import_invalid_file">Questo documento non è un file di importazione AyushMuzic valido. Converti prima la tua libreria su ayushmuzic.org.</string>
+    <string name="import_invalid_file">Questo documento non è un file di importazione AyushMuzic valido. Converti prima la tua libreria su github.com/jaatayushh/ayushmuzic.</string>
     <string name="analytics">Statistiche</string>
     <string name="select_all">Seleziona tutto</string>
     <string name="n_selected">%1$d selezionati</string>
@@ -1028,7 +1039,7 @@
     <string name="library_sync_logins_message">Il tuo telefono ha inviato i suoi accessi per %1$s. Utilizzando loro firma questo computer a questi account.</string>
     <string name="library_sync_ignore">Ignora</string>
     <string name="library_sync_use">Utilizza</string>
-    <string name="library_sync_scan_hint">Puntare la fotocamera al codice in Impostazioni → Sincronizzazione libreria sul computer.</string>
+    <string name="library_sync_scan_hint">Posiziona la fotocamera sul codice in Impostazioni → Sincronizzazione libreria sul computer.</string>
     <string name="library_sync_pair_title">Associare con questo computer?</string>
     <string name="library_sync_pair_message">Questo telefono e %1$s (%2$s) condivideranno reciprocamente i mi piace, gli artisti seguiti, album e podcast salvati, playlist e l'ultimo anno di cronologia di ascolto. Nulla è eliminato. Continua solo se questo è il computer di fronte a te.</string>
     <string name="library_sync_pair">Associa</string>
@@ -1052,7 +1063,7 @@
     <string name="library_sync_logins_waiting">In attesa che %1$s venga accettato. Conferma sul computer.</string>
     <string name="library_sync_logins_declined">%1$s non ha accettato gli accessi.</string>
     <string name="modified_build_title">Applicazione non ufficiale</string>
-    <string name="modified_build_message">Stai usando una copia non ufficiale di AyushMuzic che è stata modificata o riconfezionata da qualcun altro. Non è utilizzabile. Scarica la versione ufficiale da ayushmuzic.org.</string>
+    <string name="modified_build_message">Stai usando una copia non ufficiale di AyushMuzic che è stata modificata o riconfezionata da qualcun altro. Non è utilizzabile. Scarica la versione ufficiale da github.com/jaatayushh/ayushmuzic.</string>
     <string name="taste_title">Qual è il tuo gusto musicale?</string>
     <string name="taste_invite">Lascia che l'IA legga gli ultimi 12 mesi del tuo ascolto e ti dica.</string>
     <string name="taste_loading_title">Lettura dei tuoi gusti musicali…</string>
@@ -1105,7 +1116,7 @@
     <string name="weekday_saturday">Sabato</string>
     <string name="weekday_sunday">Domenica</string>
     <string name="developer_option">Opzioni dello sviluppatore</string>
-    <string name="app_log">Storico dell'applicazione</string>
+    <string name="app_log">Storico dell'app</string>
     <string name="app_log_description">Visualizza, filtra ed esporta lo storico dell'applicazione</string>
     <string name="log_errors">Errori</string>
     <string name="log_search_hint">Cerca per parola chiave o messaggio</string>

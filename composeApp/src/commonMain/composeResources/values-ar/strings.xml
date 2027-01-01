@@ -153,7 +153,7 @@
     <string name="developer_blog">مدونة المطور</string>
     <string name="developer_blog_tagline">ملاحظات التطوير والدروس &amp; ما وراء الكواليس</string>
     <string name="blog_promo_title">جديد من المطور</string>
-    <string name="blog_promo_message">أطلقتُ للتو مدونة AyushMuzic على ayushmuzic.org — أشارك فيها قصة AyushMuzic ومقالات معمّقة عن تقنيات الموسيقى وملاحظات هندسية. ألقِ نظرة إن كنت مهتمًا ✨</string>
+    <string name="blog_promo_message">أطلقتُ للتو مدونة AyushMuzic على github.com/jaatayushh/ayushmuzic — أشارك فيها قصة AyushMuzic ومقالات معمّقة عن تقنيات الموسيقى وملاحظات هندسية. ألقِ نظرة إن كنت مهتمًا ✨</string>
     <string name="visit_blog">زيارة المدونة</string>
     <string name="paypal">PayPal</string>
     <string name="title">العنوان</string>
@@ -337,8 +337,6 @@
     <string name="play_video_instead_of_audio_warning">سيؤدي هذا الإجراء إلى حذف ذاكرة التخزين المؤقت للمشغل. هل تريد المتابعة؟</string>
     <string name="quality_video">جودة الفيديو</string>
     <string name="add_to_queue">إضافة إلى قائمة الانتظار</string>
-    <string name="add_to_queue_disabled_radio">إضافة إلى قائمة الانتظار (معطّل أثناء تشغيل راديو أو ميكس)</string>
-    <string name="add_to_queue_disabled_endless">إضافة إلى قائمة الانتظار (معطّل عند تفعيل قائمة الانتظار اللانهائية)</string>
     <string name="download_disabled_live">تنزيل (معطّل للبث المباشر)</string>
     <string name="added_to_queue">تمت الإضافة إلى قائمة الانتظار</string>
     <string name="new_release">إصدار جديد</string>
@@ -527,7 +525,6 @@
     <string name="lyrics_provider_lrc">الكلمات مقدمة من LRCLIB</string>
     <string name="sync_first">زامن قائمة التشغيل هذه مع YouTube Music أولًا</string>
     <string name="endless_queue">قائمة انتظار لانهائية</string>
-    <string name="continue_playing">متابعة التشغيل</string>
     <string name="continue_playing_endless_subtitle">يضيف أغاني مشابهة تلقائيًا عند انتهاء قائمة الانتظار</string>
     <string name="do_not_show_again">عدم الإظهار مرة أخرى</string>
     <string name="auto_check_for_update">التحقق التلقائي من التحديثات</string>
@@ -574,7 +571,6 @@
     <string name="ai_api_key">مفتاح API للذكاء الاصطناعي</string>
     <string name="invalid_api_key">مفتاح API غير صالح</string>
     <string name="custom_ai_model_id">معرّف نموذج ذكاء اصطناعي مخصص</string>
-    <string name="default_models">النماذج الافتراضية هي "gemini-2.0-flash" و"gpt-4o"</string>
     <string name="invalid">غير صالح</string>
     <string name="ai_model_id_required">مطلوب لهذا المزوّد</string>
     <string name="default_model_kilo">النموذج الافتراضي هو "kilo-auto/free"</string>
@@ -818,7 +814,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">استيراد قوائم التشغيل</string>
     <string name="import_playlists_from_other_apps">استيراد قوائم التشغيل من تطبيق آخر</string>
-    <string name="import_data_intro">يجلب الاستيراد قوائم التشغيل المحوّلة من Spotify أو Apple Music أو تطبيق عميل آخر لـ YT Music، بما في ذلك قوائم التشغيل والألبومات من رابط Spotify أو Apple Music.\nأداة التحويل: https://www.ayushmuzic.org/tools\nفي AyushMuzic، يمكن استيراد ملفات قوائم التشغيل بتنسيقنا الخاص فقط</string>
+    <string name="import_data_intro">يجلب الاستيراد قوائم التشغيل المحوّلة من Spotify أو Apple Music أو تطبيق عميل آخر لـ YT Music، بما في ذلك قوائم التشغيل والألبومات من رابط Spotify أو Apple Music.\nأداة التحويل: https://github.com/jaatayushh/ayushmuzic\nفي AyushMuzic، يمكن استيراد ملفات قوائم التشغيل بتنسيقنا الخاص فقط</string>
     <string name="import_reading_file">جارٍ قراءة الملف…</string>
     <string name="import_progress_matching">جارٍ البحث عن الأغاني على YouTube Music: %1$d من %2$d</string>
     <string name="import_progress_songs">%1$d من %2$d أغنية</string>
@@ -826,7 +822,7 @@
     <string name="import_result_not_found">لم يُعثر على %1$d أغنية على YouTube Music فتم استبعادها.</string>
     <string name="import_result_skipped">تم تخطي %1$d إدخال لأن أغنيتها غير موجودة في الملف.</string>
     <string name="import_failed">فشل الاستيراد</string>
-    <string name="import_invalid_file">هذا الملف ليس ملف استيراد AyushMuzic صالح. حول مكتبتك علي ayushmuzic.org أولا.</string>
+    <string name="import_invalid_file">هذا الملف ليس ملف استيراد AyushMuzic صالح. حول مكتبتك علي github.com/jaatayushh/ayushmuzic أولا.</string>
     <string name="analytics">الإحصاءات</string>
     <string name="select_all">تحديد الكل</string>
     <string name="n_selected">تم تحديد %1$d</string>
@@ -1064,7 +1060,7 @@
     <string name="library_sync_logins_waiting">بانتظار قبول %1$s. أكّد على الكمبيوتر.</string>
     <string name="library_sync_logins_declined">لم يقبل %1$s عمليات تسجيل الدخول.</string>
     <string name="modified_build_title">تطبيق غير رسمي</string>
-    <string name="modified_build_message">أنت تستخدم نسخة غير رسمية من AyushMuzic عدّلها أو أعاد تجميعها شخص آخر. لا يمكن استخدامها. نزّل الإصدار الرسمي من ayushmuzic.org.</string>
+    <string name="modified_build_message">أنت تستخدم نسخة غير رسمية من AyushMuzic عدّلها أو أعاد تجميعها شخص آخر. لا يمكن استخدامها. نزّل الإصدار الرسمي من github.com/jaatayushh/ayushmuzic.</string>
     <string name="taste_title">ما ذوقك الموسيقي؟</string>
     <string name="taste_invite">دع الذكاء الاصطناعي يقرأ استماعك في آخر 12 شهرًا ويخبرك.</string>
     <string name="taste_loading_title">جارٍ قراءة ذوقك الموسيقي…</string>

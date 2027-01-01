@@ -145,7 +145,7 @@
     <string name="developer_blog">Kehittäjän blogi</string>
     <string name="developer_blog_tagline">Kehitysmuistiinpanoja, ohjeita &amp; kulissien takaa</string>
     <string name="blog_promo_title">Uutta kehittäjältä</string>
-    <string name="blog_promo_message">Julkaisin juuri AyushMuzic-blogin osoitteessa ayushmuzic.org — kerron siellä AyushMuzicin taustoista, kirjoitan syvällisesti musiikkiteknologiasta ja jaan teknisiä muistiinpanoja. Kurkkaa, jos kiinnostaa ✨</string>
+    <string name="blog_promo_message">Julkaisin juuri AyushMuzic-blogin osoitteessa github.com/jaatayushh/ayushmuzic — kerron siellä AyushMuzicin taustoista, kirjoitan syvällisesti musiikkiteknologiasta ja jaan teknisiä muistiinpanoja. Kurkkaa, jos kiinnostaa ✨</string>
     <string name="visit_blog">Siirry blogiin</string>
     <string name="paypal">PayPal</string>
     <string name="title">Otsikko</string>
@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Tämä toiminto poistaa soittimen välimuistin. Jatka?</string>
     <string name="quality_video">Videon laatu</string>
     <string name="add_to_queue">Lisää jonoon</string>
-    <string name="add_to_queue_disabled_radio">Lisää jonoon (ei käytössä radion tai mixin soidessa)</string>
-    <string name="add_to_queue_disabled_endless">Lisää jonoon (ei käytössä, kun loputon jono on päällä)</string>
     <string name="download_disabled_live">Lataa (ei käytössä suorissa lähetyksissä)</string>
     <string name="added_to_queue">Lisätty jonoon</string>
     <string name="new_release">Uusi julkaisu</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Sanoitukset: LRCLIB</string>
     <string name="sync_first">Synkronoi tämä soittolista ensin YouTube Musiciin</string>
     <string name="endless_queue">Loputon jono</string>
-    <string name="continue_playing">Jatka toistoa</string>
     <string name="continue_playing_endless_subtitle">Lisää samankaltaisia kappaleita automaattisesti, kun jono loppuu</string>
     <string name="do_not_show_again">Älä näytä uudelleen</string>
     <string name="auto_check_for_update">Tarkista päivitykset automaattisesti</string>
@@ -562,7 +559,6 @@
     <string name="ai_api_key">Tekoälyn API-avaimesi</string>
     <string name="invalid_api_key">Virheellinen API-avain</string>
     <string name="custom_ai_model_id">Mukautetun tekoälymallin tunnus</string>
-    <string name="default_models">Oletusmallit ovat "gemini-2.0-flash" ja "gpt-4o"</string>
     <string name="invalid">Virheellinen</string>
     <string name="ai_model_id_required">Pakollinen tälle palvelulle</string>
     <string name="default_model_kilo">Oletusmalli on "kilo-auto/free"</string>
@@ -806,7 +802,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Tuo soittolistoja</string>
     <string name="import_playlists_from_other_apps">Tuo soittolistoja toisesta sovelluksesta</string>
-    <string name="import_data_intro">Tuonti tuo soittolistoja, jotka on muunnettu Spotifysta, Apple Musicista tai muusta YT Music -sovelluksesta, mukaan lukien soittolistat ja albumit Spotify- tai Apple Music -linkistä.\nMuunnostyökalu: https://www.ayushmuzic.org/tools\nAyushMuziciin voi tuoda vain omassa muodossamme olevia soittolistatiedostoja</string>
+    <string name="import_data_intro">Tuonti tuo soittolistoja, jotka on muunnettu Spotifysta, Apple Musicista tai muusta YT Music -sovelluksesta, mukaan lukien soittolistat ja albumit Spotify- tai Apple Music -linkistä.\nMuunnostyökalu: https://github.com/jaatayushh/ayushmuzic\nAyushMuziciin voi tuoda vain omassa muodossamme olevia soittolistatiedostoja</string>
     <string name="import_reading_file">Luetaan tiedostoa…</string>
     <string name="import_progress_matching">Haetaan kappaleita YouTube Musicista: %1$d / %2$d</string>
     <string name="import_progress_songs">%1$d / %2$d kappaletta</string>
@@ -814,7 +810,7 @@
     <string name="import_result_not_found">%1$d kappaletta ei löytynyt YouTube Musicista, joten ne jätettiin pois.</string>
     <string name="import_result_skipped">%1$d merkintää ohitettiin, koska niiden kappale puuttui tiedostosta.</string>
     <string name="import_failed">Tuonti epäonnistui</string>
-    <string name="import_invalid_file">Tämä ei ole kelvollinen AyushMuzic-tuontitiedosto. Muunna kirjastosi ensin osoitteessa ayushmuzic.org.</string>
+    <string name="import_invalid_file">Tämä ei ole kelvollinen AyushMuzic-tuontitiedosto. Muunna kirjastosi ensin osoitteessa github.com/jaatayushh/ayushmuzic.</string>
     <string name="analytics">Tilastot</string>
     <string name="select_all">Valitse kaikki</string>
     <string name="n_selected">%1$d valittu</string>
@@ -1052,7 +1048,7 @@
     <string name="library_sync_logins_waiting">Odotetaan, että %1$s hyväksyy. Vahvista tietokoneella.</string>
     <string name="library_sync_logins_declined">%1$s ei hyväksynyt kirjautumisia.</string>
     <string name="modified_build_title">Epävirallinen sovellus</string>
-    <string name="modified_build_message">Käytät epävirallista AyushMuzic-kopiota, jota joku muu on muokannut tai paketoinut uudelleen. Sitä ei voi käyttää. Lataa virallinen versio osoitteesta ayushmuzic.org.</string>
+    <string name="modified_build_message">Käytät epävirallista AyushMuzic-kopiota, jota joku muu on muokannut tai paketoinut uudelleen. Sitä ei voi käyttää. Lataa virallinen versio osoitteesta github.com/jaatayushh/ayushmuzic.</string>
     <string name="taste_title">Millainen on musiikkimakusi?</string>
     <string name="taste_invite">Anna tekoälyn lukea viimeisen 12 kuukauden kuuntelusi ja kertoa sinulle.</string>
     <string name="taste_loading_title">Luetaan musiikkimakuasi…</string>

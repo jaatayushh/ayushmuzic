@@ -143,7 +143,7 @@
     <string name="developer_blog">บล็อกนักพัฒนา</string>
     <string name="developer_blog_tagline">อ่านบันทึกจากผู้พัฒนา บทแนะนำ &amp; เบื้องหลังการทำงาน</string>
     <string name="blog_promo_title">สิ่งใหม่จากผู้พัฒนา</string>
-    <string name="blog_promo_message">ฉันเพิ่งเปิดบล็อก AyushMuzic ที่ ayushmuzic.org — แบ่งปันเรื่องราวเบื้องหลัง AyushMuzic เจาะลึกเทคโนโลยีดนตรี และบันทึกด้านวิศวกรรม ลองอ่านดูถ้าคุณสนใจ ✨</string>
+    <string name="blog_promo_message">ฉันเพิ่งเปิดบล็อก AyushMuzic ที่ github.com/jaatayushh/ayushmuzic — แบ่งปันเรื่องราวเบื้องหลัง AyushMuzic เจาะลึกเทคโนโลยีดนตรี และบันทึกด้านวิศวกรรม ลองอ่านดูถ้าคุณสนใจ ✨</string>
     <string name="visit_blog">เยี่ยมชมบล็อก</string>
     <string name="paypal">PayPal</string>
     <string name="title">ชื่อ</string>
@@ -322,8 +322,6 @@
     <string name="play_video_instead_of_audio_warning">การดำเนินการนี้จะลบแคชของเครื่องเล่น ดำเนินการต่อหรือไม่</string>
     <string name="quality_video">คุณภาพวิดีโอ</string>
     <string name="add_to_queue">เพิ่มเข้าคิว</string>
-    <string name="add_to_queue_disabled_radio">เพิ่มลงในคิว (ปิดใช้งานขณะเล่นวิทยุหรือมิกซ์)</string>
-    <string name="add_to_queue_disabled_endless">เพิ่มลงในคิว (ปิดใช้งานเมื่อเปิดคิวไม่รู้จบ)</string>
     <string name="download_disabled_live">ดาวน์โหลด (ปิดใช้งานสำหรับการถ่ายทอดสด)</string>
     <string name="added_to_queue">เพิ่มเข้าคิวแล้ว</string>
     <string name="new_release">เวอร์ชั่นล่าสุด</string>
@@ -512,7 +510,6 @@
     <string name="lyrics_provider_lrc">เนื้อเพลงโดย LRCLIB</string>
     <string name="sync_first">ซิงค์เพลย์ลิสต์นี้กับ YouTube Music ก่อน</string>
     <string name="endless_queue">คิวไม่มีที่สิ้นสุด</string>
-    <string name="continue_playing">เล่นต่อ</string>
     <string name="continue_playing_endless_subtitle">เพิ่มเพลงที่คล้ายกันโดยอัตโนมัติเมื่อคิวจบ</string>
     <string name="do_not_show_again">อย่าแสดงอีก</string>
     <string name="auto_check_for_update">ตรวจสอบการอัปเดตอัตโนมัติ</string>
@@ -559,7 +556,6 @@
     <string name="ai_api_key">คีย์ API สำหรับ AI ของคุณ</string>
     <string name="invalid_api_key">คีย์ API ไม่ถูกต้อง</string>
     <string name="custom_ai_model_id">รหัสโมเดล AI ที่ปรับแต่งเอง</string>
-    <string name="default_models">โมเดลเริ่มต้นคือ "gemini-2.0-flash" และ "gpt-4o"</string>
     <string name="invalid">ไม่ถูกต้อง</string>
     <string name="ai_model_id_required">จำเป็นสำหรับผู้ให้บริการนี้</string>
     <string name="default_model_kilo">โมเดลเริ่มต้นคือ "kilo-auto/free"</string>
@@ -803,7 +799,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">นำเข้าเพลย์ลิสต์</string>
     <string name="import_playlists_from_other_apps">นำเข้าเพลย์ลิสต์จากแอปอื่น</string>
-    <string name="import_data_intro">การนำเข้าจะนำเพลย์ลิสต์ที่แปลงมาจาก Spotify, Apple Music หรือแอปไคลเอนต์ YT Music อื่นเข้ามา รวมถึงเพลย์ลิสต์และอัลบั้มจากลิงก์ Spotify หรือ Apple Music\nเครื่องมือแปลง: https://www.ayushmuzic.org/tools\nใน AyushMuzic นำเข้าได้เฉพาะไฟล์เพลย์ลิสต์ในรูปแบบของเราเท่านั้น</string>
+    <string name="import_data_intro">การนำเข้าจะนำเพลย์ลิสต์ที่แปลงมาจาก Spotify, Apple Music หรือแอปไคลเอนต์ YT Music อื่นเข้ามา รวมถึงเพลย์ลิสต์และอัลบั้มจากลิงก์ Spotify หรือ Apple Music\nเครื่องมือแปลง: https://github.com/jaatayushh/ayushmuzic\nใน AyushMuzic นำเข้าได้เฉพาะไฟล์เพลย์ลิสต์ในรูปแบบของเราเท่านั้น</string>
     <string name="import_reading_file">กำลังอ่านไฟล์...</string>
     <string name="import_progress_matching">กำลังค้นหาเพลงใน YouTube Music: %1$d จาก %2$d</string>
     <string name="import_progress_songs">%1$d จาก %2$d เพลง</string>
@@ -811,7 +807,7 @@
     <string name="import_result_not_found">ไม่พบ %1$d เพลงใน YouTube Music จึงไม่ได้นำเข้า</string>
     <string name="import_result_skipped">ข้าม %1$d รายการเพราะไม่มีเพลงนั้นในไฟล์</string>
     <string name="import_failed">นำเข้าไม่สำเร็จ</string>
-    <string name="import_invalid_file">ไฟล์นี้ไม่ใช่ไฟล์นำเข้า AyushMuzic ที่ถูกต้อง โปรดแปลงคลังเพลงของคุณที่ ayushmuzic.org ก่อน</string>
+    <string name="import_invalid_file">ไฟล์นี้ไม่ใช่ไฟล์นำเข้า AyushMuzic ที่ถูกต้อง โปรดแปลงคลังเพลงของคุณที่ github.com/jaatayushh/ayushmuzic ก่อน</string>
     <string name="analytics">การวิเคราะห์</string>
     <string name="select_all">เลือกทั้งหมด</string>
     <string name="n_selected">เลือกแล้ว %1$d รายการ</string>
@@ -1049,7 +1045,7 @@
     <string name="library_sync_logins_waiting">กำลังรอให้ %1$s ยอมรับ ยืนยันบนคอมพิวเตอร์</string>
     <string name="library_sync_logins_declined">%1$s ไม่ยอมรับข้อมูลการลงชื่อเข้าใช้</string>
     <string name="modified_build_title">แอปที่ไม่เป็นทางการ</string>
-    <string name="modified_build_message">คุณกำลังใช้ AyushMuzic ฉบับที่ไม่เป็นทางการซึ่งถูกผู้อื่นแก้ไขหรือแพ็กใหม่ ไม่สามารถใช้งานได้ ดาวน์โหลดเวอร์ชันทางการจาก ayushmuzic.org</string>
+    <string name="modified_build_message">คุณกำลังใช้ AyushMuzic ฉบับที่ไม่เป็นทางการซึ่งถูกผู้อื่นแก้ไขหรือแพ็กใหม่ ไม่สามารถใช้งานได้ ดาวน์โหลดเวอร์ชันทางการจาก github.com/jaatayushh/ayushmuzic</string>
     <string name="taste_title">รสนิยมดนตรีของคุณเป็นแบบไหน</string>
     <string name="taste_invite">ให้ AI อ่านการฟังของคุณในช่วง 12 เดือนที่ผ่านมาแล้วบอกคุณ</string>
     <string name="taste_loading_title">กำลังอ่านรสนิยมดนตรีของคุณ…</string>

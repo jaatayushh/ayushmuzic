@@ -149,7 +149,7 @@
     <string name="developer_blog">Блог розробника</string>
     <string name="developer_blog_tagline">Читайте нотатки розробника, навчальні посібники та закулісся</string>
     <string name="blog_promo_title">Щось нове від розробника</string>
-    <string name="blog_promo_message">Я щойно запустив свій особистий блог на ayushmuzic.org — ділюся історією AyushMuzic, глибоким зануренням у музичні технології та інженерними нотатками. Почитайте, якщо вам цікаво ✨</string>
+    <string name="blog_promo_message">Я щойно запустив свій особистий блог на github.com/jaatayushh/ayushmuzic — ділюся історією AyushMuzic, глибоким зануренням у музичні технології та інженерними нотатками. Почитайте, якщо вам цікаво ✨</string>
     <string name="visit_blog">Відвідати блог</string>
     <string name="paypal">PayPal</string>
     <string name="title">Назва</string>
@@ -331,8 +331,6 @@
     <string name="play_video_instead_of_audio_warning">Ця дія видалить кеш плеєра. Продовжити?</string>
     <string name="quality_video">Якість відео</string>
     <string name="add_to_queue">Додати до черги</string>
-    <string name="add_to_queue_disabled_radio">Додати до черги (вимкнено, поки відтворюється радіо чи мікс)</string>
-    <string name="add_to_queue_disabled_endless">Додати до черги (вимкнено, коли ввімкнено нескінченну чергу)</string>
     <string name="download_disabled_live">Завантажити (вимкнуто для прямих трансляцій)</string>
     <string name="added_to_queue">Додано до черги</string>
     <string name="new_release">Новинки</string>
@@ -521,7 +519,6 @@
     <string name="lyrics_provider_lrc">Тексти пісень надано LRCLIB</string>
     <string name="sync_first">Спочатку синхронізуйте цей список відтворення з YouTube Music</string>
     <string name="endless_queue">Нескінченна черга</string>
-    <string name="continue_playing">Продовжити грати</string>
     <string name="continue_playing_endless_subtitle">Автоматично додавати подібні пісні коли черга закінчується</string>
     <string name="do_not_show_again">Більше не показувати</string>
     <string name="auto_check_for_update">Автоматично перевіряти оновлення</string>
@@ -568,7 +565,6 @@
     <string name="ai_api_key">Ваш ключ API</string>
     <string name="invalid_api_key">Невірний ключ API</string>
     <string name="custom_ai_model_id">Користувальницький ідентифікатор AI моделі</string>
-    <string name="default_models">Стандартні моделі - це "gemini-2.0-flash-lite" та "gpt-4o"</string>
     <string name="invalid">Некоректний</string>
     <string name="ai_model_id_required">Обов'язково для цього постачальника</string>
     <string name="default_model_kilo">Модель за замовчуванням — "kilo-auto/free"</string>
@@ -812,7 +808,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Імпорт плейлиста</string>
     <string name="import_playlists_from_other_apps">Імпортувати плейлісти з іншого додатка</string>
-    <string name="import_data_intro">Функція імпорту додає плейлисти, конвертовані зі Spotify, Apple Music або іншого клієнта YT Music, зокрема плейлисти й альбоми за посиланням Spotify чи Apple Music.\nІнструмент для конвертації: https://www.ayushmuzic.org/tools\nУ AyushMuzic можна імпортувати лише файли плейлистів у нашому власному форматі</string>
+    <string name="import_data_intro">Функція імпорту додає плейлисти, конвертовані зі Spotify, Apple Music або іншого клієнта YT Music, зокрема плейлисти й альбоми за посиланням Spotify чи Apple Music.\nІнструмент для конвертації: https://github.com/jaatayushh/ayushmuzic\nУ AyushMuzic можна імпортувати лише файли плейлистів у нашому власному форматі</string>
     <string name="import_reading_file">Читання файлу…</string>
     <string name="import_progress_matching">Пошук пісень у YouTube Music: %1$d з %2$d</string>
     <string name="import_progress_songs">%1$d з %2$d пісень</string>
@@ -820,7 +816,7 @@
     <string name="import_result_not_found">%1$d пісень не знайдено в YouTube Music, їх пропущено.</string>
     <string name="import_result_skipped">%1$d записів було пропущено, оскільки відповідні пісні були відсутні у файлі.</string>
     <string name="import_failed">Помилка імпорту</string>
-    <string name="import_invalid_file">Цей файл не є дійсним файлом для імпорту в AyushMuzic. Спочатку перетворіть свою бібліотеку на сайті ayushmuzic.org.</string>
+    <string name="import_invalid_file">Цей файл не є дійсним файлом для імпорту в AyushMuzic. Спочатку перетворіть свою бібліотеку на сайті github.com/jaatayushh/ayushmuzic.</string>
     <string name="analytics">Аналітика</string>
     <string name="select_all">Вибрати все</string>
     <string name="n_selected">%1$d обрано</string>
@@ -1058,7 +1054,7 @@
     <string name="library_sync_logins_waiting">Очікування підтвердження від %1$s. Підтвердьте на комп'ютері.</string>
     <string name="library_sync_logins_declined">%1$s не прийняв дані входу.</string>
     <string name="modified_build_title">Неофіційний додаток</string>
-    <string name="modified_build_message">Ви використовуєте неофіційну копію AyushMuzic яка була модифікована або перепакована кимось іншим. Неможливо використовувати. Завантажте офіційну версію з ayushmuzic.org.</string>
+    <string name="modified_build_message">Ви використовуєте неофіційну копію AyushMuzic яка була модифікована або перепакована кимось іншим. Неможливо використовувати. Завантажте офіційну версію з github.com/jaatayushh/ayushmuzic.</string>
     <string name="taste_title">Які у Вас музичні вподобання?</string>
     <string name="taste_invite">Нехай ШІ проаналізує ваші музичні вподобання за останні 12 місяців і скаже вам.</string>
     <string name="taste_loading_title">Читання Ваших музичних смаків…</string>

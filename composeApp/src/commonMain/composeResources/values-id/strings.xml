@@ -143,7 +143,7 @@
     <string name="developer_blog">Blog Pengembang</string>
     <string name="developer_blog_tagline">Baca catatan pengembang, tutorial &amp; cerita di balik layar</string>
     <string name="blog_promo_title">Sesuatu yang baru dari pengembang</string>
-    <string name="blog_promo_message">Saya baru saja meluncurkan blog AyushMuzic di ayushmuzic.org — berbagi cerita di balik AyushMuzic, ulasan mendalam soal teknologi musik, dan catatan teknik. Silakan baca kalau Anda penasaran ✨</string>
+    <string name="blog_promo_message">Saya baru saja meluncurkan blog AyushMuzic di github.com/jaatayushh/ayushmuzic — berbagi cerita di balik AyushMuzic, ulasan mendalam soal teknologi musik, dan catatan teknik. Silakan baca kalau Anda penasaran ✨</string>
     <string name="visit_blog">Kunjungi blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Judul</string>
@@ -322,8 +322,6 @@
     <string name="play_video_instead_of_audio_warning">Tindakan ini akan menghapus cache pemutaran. Lanjutkan?</string>
     <string name="quality_video">Kualitas Video</string>
     <string name="add_to_queue">Tambahkan ke antrean</string>
-    <string name="add_to_queue_disabled_radio">Tambahkan ke antrean (nonaktif saat radio atau mix diputar)</string>
-    <string name="add_to_queue_disabled_endless">Tambahkan ke antrean (nonaktif saat antrean tanpa akhir aktif)</string>
     <string name="download_disabled_live">Unduh (nonaktif untuk siaran langsung)</string>
     <string name="added_to_queue">Ditambahkan ke antrean</string>
     <string name="new_release">Rilisan terbaru</string>
@@ -512,7 +510,6 @@
     <string name="lyrics_provider_lrc">Lirik disediakan oleh LRCLIB</string>
     <string name="sync_first">Sinkronkan daftar putar ini ke YouTube Music terlebih dahulu</string>
     <string name="endless_queue">Antrean tanpa batas</string>
-    <string name="continue_playing">Lanjutkan Memutar</string>
     <string name="continue_playing_endless_subtitle">Otomatis menambahkan lagu serupa saat antrean selesai</string>
     <string name="do_not_show_again">Jangan tampilkan lagi</string>
     <string name="auto_check_for_update">Pemeriksaan pembaruan otomatis</string>
@@ -559,7 +556,6 @@
     <string name="ai_api_key">Kunci API AI Anda</string>
     <string name="invalid_api_key">Kunci API tidak valid</string>
     <string name="custom_ai_model_id">AI Model Khsusus</string>
-    <string name="default_models">Model bawaan adalah "gemini-2.0-flash" dan "gpt-4o"</string>
     <string name="invalid">Tidak valid</string>
     <string name="ai_model_id_required">Wajib untuk penyedia ini</string>
     <string name="default_model_kilo">Model default adalah "kilo-auto/free"</string>
@@ -803,7 +799,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Impor daftar putar</string>
     <string name="import_playlists_from_other_apps">Impor daftar putar dari aplikasi lain</string>
-    <string name="import_data_intro">Impor memasukkan playlist yang dikonversi dari Spotify, Apple Music, atau aplikasi klien YT Music lain, termasuk playlist dan album dari tautan Spotify atau Apple Music.\nAlat konversi: https://www.ayushmuzic.org/tools\nDi AyushMuzic, hanya file playlist dalam format kami sendiri yang bisa diimpor</string>
+    <string name="import_data_intro">Impor memasukkan playlist yang dikonversi dari Spotify, Apple Music, atau aplikasi klien YT Music lain, termasuk playlist dan album dari tautan Spotify atau Apple Music.\nAlat konversi: https://github.com/jaatayushh/ayushmuzic\nDi AyushMuzic, hanya file playlist dalam format kami sendiri yang bisa diimpor</string>
     <string name="import_reading_file">Membaca file…</string>
     <string name="import_progress_matching">Mencari lagu di YouTube Music: %1$d dari %2$d</string>
     <string name="import_progress_songs">%1$d dari %2$d lagu</string>
@@ -811,7 +807,7 @@
     <string name="import_result_not_found">%1$d lagu tidak ditemukan di YouTube Music dan dilewati.</string>
     <string name="import_result_skipped">%1$d entri dilewati karena lagunya tidak ada di file.</string>
     <string name="import_failed">Impor gagal</string>
-    <string name="import_invalid_file">File ini bukan file impor AyushMuzic yang valid. Konversikan pustaka Anda di ayushmuzic.org terlebih dahulu.</string>
+    <string name="import_invalid_file">File ini bukan file impor AyushMuzic yang valid. Konversikan pustaka Anda di github.com/jaatayushh/ayushmuzic terlebih dahulu.</string>
     <string name="analytics">Analitik</string>
     <string name="select_all">Pilih semua</string>
     <string name="n_selected">%1$d dipilih</string>
@@ -1049,7 +1045,7 @@
     <string name="library_sync_logins_waiting">Menunggu %1$s menerima. Konfirmasi di komputer.</string>
     <string name="library_sync_logins_declined">%1$s tidak menerima info masuk.</string>
     <string name="modified_build_title">Aplikasi tidak resmi</string>
-    <string name="modified_build_message">Anda memakai salinan AyushMuzic tidak resmi yang telah diubah atau dikemas ulang oleh orang lain. Salinan ini tidak dapat digunakan. Unduh versi resmi dari ayushmuzic.org.</string>
+    <string name="modified_build_message">Anda memakai salinan AyushMuzic tidak resmi yang telah diubah atau dikemas ulang oleh orang lain. Salinan ini tidak dapat digunakan. Unduh versi resmi dari github.com/jaatayushh/ayushmuzic.</string>
     <string name="taste_title">Bagaimana selera musik Anda?</string>
     <string name="taste_invite">Biarkan AI membaca riwayat mendengarkan Anda selama 12 bulan terakhir dan memberi tahu Anda.</string>
     <string name="taste_loading_title">Membaca selera musik Anda…</string>

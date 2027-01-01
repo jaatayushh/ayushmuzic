@@ -143,7 +143,7 @@
     <string name="developer_blog">部落格</string>
     <string name="developer_blog_tagline">閱讀開發日誌、教學及幕後花絮</string>
     <string name="blog_promo_title">來自開發者的最新動態</string>
-    <string name="blog_promo_message">我剛在 ayushmuzic.org 正式推出了AyushMuzic官方部落格—在這裡分享AyushMuzic背後的故事、音樂技術深度解析，以及開發工程筆記。有興趣的話歡迎來看看✨</string>
+    <string name="blog_promo_message">我剛在 github.com/jaatayushh/ayushmuzic 正式推出了AyushMuzic官方部落格—在這裡分享AyushMuzic背後的故事、音樂技術深度解析，以及開發工程筆記。有興趣的話歡迎來看看✨</string>
     <string name="visit_blog">訪問紀錄</string>
     <string name="paypal">Paypal</string>
     <string name="title">標題</string>
@@ -302,7 +302,7 @@
     <string name="older_first">由舊至新</string>
     <string name="newer_first">最新作品</string>
     <string name="added_date">已添加日期</string>
-    <string name="credit_app">AyushMuzic是一個開放原始碼、零廣告、使用YouTube Music作為後端的簡單音樂應用程式 \n\n用於從YouTube和YouTube Music串流音樂。AyushMuzic提供許多功能：\n\n - 串流音樂\n - 同步歌詞\n - 個人化資料\n - 等等... \n\nAyushMuzic總是免費，無廣告\n\n由Ayush (jaatayushh) 開發 ❤️</string>
+    <string name="credit_app">AyushMuzic是一個開放原始碼、零廣告、使用YouTube Music作為後端的簡單音樂應用程式 \n\n用於從YouTube和YouTube Music串流音樂。AyushMuzic提供許多功能：\n\n - 串流音樂\n - 同步歌詞\n - 個人化資料\n - 等等... \n\nAyushMuzic總是免費，無廣告\n\n由Ayush (jaatayushh) (maxrave) 開發 ❤️</string>
     <string name="issue_tracker">回報問題</string>
     <string name="featured_playlists">精選播放清單</string>
     <string name="featured_inArtist">已發布</string>
@@ -322,8 +322,6 @@
     <string name="play_video_instead_of_audio_warning">此操作將清除播放器快取。 繼續嗎？</string>
     <string name="quality_video">影片畫質</string>
     <string name="add_to_queue">加入至播放佇列</string>
-    <string name="add_to_queue_disabled_radio">新增至佇列(播放電台或合輯時無法使用)</string>
-    <string name="add_to_queue_disabled_endless">新增至佇列(啟用無限佇列時無法使用)</string>
     <string name="download_disabled_live">下載(播放線上直播時無法使用)</string>
     <string name="added_to_queue">已新增至佇列</string>
     <string name="new_release">最新發行</string>
@@ -512,7 +510,6 @@
     <string name="lyrics_provider_lrc">歌詞由LRCLIB提供</string>
     <string name="sync_first">先將此播放清單同步至YouTube Music</string>
     <string name="endless_queue">無休止隊列</string>
-    <string name="continue_playing">繼續播放</string>
     <string name="continue_playing_endless_subtitle">自動在播放佇列結束時新增類似的歌曲</string>
     <string name="do_not_show_again">以後不再提示</string>
     <string name="auto_check_for_update">自動檢查更新</string>
@@ -559,7 +556,6 @@
     <string name="ai_api_key">你的AI API金鑰</string>
     <string name="invalid_api_key">此金鑰不可用</string>
     <string name="custom_ai_model_id">自訂大模型ID</string>
-    <string name="default_models">預設模型為 "gemini-2.0-flash" 與 "gpt-4o"</string>
     <string name="invalid">不可用</string>
     <string name="ai_model_id_required">此供應商必填</string>
     <string name="default_model_kilo">預設模型為 "kilo-auto/free"</string>
@@ -803,7 +799,7 @@
     <string name="audio_output_hdmi">HDMI裝置</string>
     <string name="import_data">匯入播放清單</string>
     <string name="import_playlists_from_other_apps">從其他軟體匯入播放清單</string>
-    <string name="import_data_intro">匯入功能可將從 Spotify、Apple Music 或其他 YouTube 音樂用戶端轉換的播放清單匯入 AyushMuzic，也包括來自 Spotify 或 Apple Music 連結的播放清單和專輯。\n轉換工具：https://www.ayushmuzic.org/tools\nAyushMuzic 只能匯入我們自有格式的播放清單檔案</string>
+    <string name="import_data_intro">匯入功能可將從 Spotify、Apple Music 或其他 YouTube 音樂用戶端轉換的播放清單匯入 AyushMuzic，也包括來自 Spotify 或 Apple Music 連結的播放清單和專輯。\n轉換工具：https://github.com/jaatayushh/ayushmuzic\nAyushMuzic 只能匯入我們自有格式的播放清單檔案</string>
     <string name="import_reading_file">正在讀取檔案…</string>
     <string name="import_progress_matching">正在 YouTube Music 上尋找歌曲：%1$d/%2$d</string>
     <string name="import_progress_songs">%1$d 首/%2$d 首</string>
@@ -811,7 +807,7 @@
     <string name="import_result_not_found">有 %1$d 首歌曲在 YouTube Music 上找不到，已略過。</string>
     <string name="import_result_skipped">有 %1$d 個條目被跳過，因為檔案中缺少對應的歌曲。</string>
     <string name="import_failed">匯入失敗</string>
-    <string name="import_invalid_file">該文件不是有效的 AyushMuzic 匯入文件。請先在 ayushmuzic.org 轉換您的媒體庫。</string>
+    <string name="import_invalid_file">該文件不是有效的 AyushMuzic 匯入文件。請先在 github.com/jaatayushh/ayushmuzic 轉換您的媒體庫。</string>
     <string name="analytics">聆聽分析</string>
     <string name="select_all">選擇全部</string>
     <string name="n_selected">已選取 %1$d 項</string>
@@ -1049,7 +1045,7 @@
     <string name="library_sync_logins_waiting">正在等待 %1$s 接受。請在電腦上確認。</string>
     <string name="library_sync_logins_declined">。</string>
     <string name="modified_build_title">非官方應用程式</string>
-    <string name="modified_build_message">您使用的是非官方的AyushMuzic版本，該版本經過他人修改或重新打包，無法使用。請從ayushmuzic.org下載官方版本。</string>
+    <string name="modified_build_message">您使用的是非官方的AyushMuzic版本，該版本經過他人修改或重新打包，無法使用。請從github.com/jaatayushh/ayushmuzic下載官方版本。</string>
     <string name="taste_title">你的音樂品味為？</string>
     <string name="taste_invite">讓AI分析你近一年聆聽的曲子，然後告訴你。</string>
     <string name="taste_loading_title">正在分析你的音樂品味......</string>

@@ -1,9 +1,34 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.simpmusic.media_jvm.mpv
 
+import com.maxrave.domain.data.player.Crossfeed
+import com.maxrave.domain.data.player.CrossfeedLevel
 import com.maxrave.domain.data.player.DelayTaps
+import com.maxrave.domain.data.player.Distortion
 import com.maxrave.domain.data.player.EightDEffect
 import com.maxrave.domain.data.player.EightDHead
 import com.maxrave.domain.data.player.EightDOrbit
+import com.maxrave.domain.data.player.FlangerSettings
+import com.maxrave.domain.data.player.NightLevel
+import com.maxrave.domain.data.player.OutputMix
 
 internal enum class EightDTransition { ACTIVE, FADE_IN, FADE_OUT }
 
@@ -53,7 +78,7 @@ internal fun eightDGraph(
         "val(ch)*(1-ld(4))+ld(8)*ld(4),val(ch))':c=same"
 }
 
-// The `lavfi` graph bodies behind the two audio effects, deliberately kept out of MpvPlayer.
+// The `lavfi` graph bodies behind the audio effects, deliberately kept out of MpvPlayer.
 //
 // These are pure functions over the same primitives Android's processors read, so the exact string
 // a given setting produces can be pasted straight into `ffmpeg -af "<graph>"` and checked — no
@@ -182,3 +207,46 @@ internal fun lavfiEscapePath(path: String): String =
             append(ch)
         }
     }
+
+/** Chorus and flanger alike: ffmpeg's `flanger`, the filter the domain's kernel reproduces. */
+internal fun flangerGraph(settings: FlangerSettings): String =
+    "flanger=delay=${settings.delayMs}:depth=${settings.depthMs}:regen=${settings.regenPercent}:width=${settings.widthPercent}:" +
+        "speed=${settings.speedHz}:shape=sinusoidal:phase=${settings.phasePercent}:interp=linear"
+
+internal fun distortionGraph(amount: Float): String {
+    val drive = Distortion.drive(amount)
+    return "aeval=exprs='tanh($drive*val(ch))*${Distortion.level(drive)}':c=same"
+}
+
+/**
+ * [Crossfeed] and the domain's crossfeed kernel as one aeval expression, soft limit included.
+ * The two poles depend on the sample rate, which only the running graph knows, so its first sample works
+ * them out. Per channel, like [eightDGraph]: 0 the crossed low-pass, 1 the previous input, 2 the high-boost,
+ * 3 the sum, 4 and 5 the poles.
+ */
+internal fun crossfeedGraph(level: CrossfeedLevel): String {
+    val crossed = Crossfeed.crossedGain(level)
+    val boost = Crossfeed.boostGain(level)
+    val expression =
+        "if(eq(n,0),st(4,exp(-2*PI*${level.cutoffHz}/s));st(5,exp(-2*PI*${Crossfeed.highCutoffHz(level)}/s)));" +
+            "st(0,$crossed*(1-ld(4))*val(1-ch)+ld(4)*ld(0));" +
+            "st(2,(1-$boost*(1-ld(5)))*val(ch)-ld(5)*ld(1)+ld(5)*ld(2));" +
+            "st(1,val(ch));" +
+            "st(3,(ld(2)+ld(0))*${Crossfeed.outputGain(level)});" +
+            "if(lte(abs(ld(3)),0.9),ld(3),sgn(ld(3))*(0.9+0.1*tanh((abs(ld(3))-0.9)/0.1)))"
+    return "aeval=exprs='if(eq(nb_in_channels,2),$expression,val(ch))':c=same"
+}
+
+internal fun nightGraph(level: NightLevel): String =
+    "acompressor=threshold=${level.thresholdDb}dB:ratio=${level.ratio}:attack=${NightLevel.ATTACK_MS}:release=${NightLevel.RELEASE_MS}:" +
+        "makeup=${level.makeupDb}dB:knee=${NightLevel.KNEE}:detection=peak:link=maximum"
+
+/**
+ * What each ear gets. `aformat` leaves one and two channels alone and has anything wider folded down
+ * properly first; `nb_in_channels-1` is then the right channel, or the only one.
+ */
+internal fun outputMixGraph(mix: OutputMix): String {
+    val left = if (mix.mono) "(val(0)+val(nb_in_channels-1))/2" else "val(0)"
+    val right = if (mix.mono) left else "val(nb_in_channels-1)"
+    return "aformat=channel_layouts=mono|stereo,aeval=exprs='$left*${mix.leftGain}|$right*${mix.rightGain}':c=stereo"
+}

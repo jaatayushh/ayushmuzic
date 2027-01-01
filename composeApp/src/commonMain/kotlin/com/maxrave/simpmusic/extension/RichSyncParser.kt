@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.extension
 
 import com.maxrave.domain.extension.decodeHtmlEntities
@@ -44,8 +63,8 @@ fun parseRichSyncWords(
     println("[parseRichSyncWords] Input preview: ${words.take(100)}")
 
     // Strategy: Find all timestamps first, then extract text between them
-    // Regex to match timestamp: <M:SS.m>, <MM:SS.mm> or <MM:SS.mmm>
-    val timestampRegex = Regex("""<(\d{1,2}):(\d{2})\.(\d{1,3})>""")
+    // Regex to match timestamp only: <MM:SS.mm> or <MM:SS.mmm>
+    val timestampRegex = Regex("""<(\d{2}):(\d{2})\.(\d{2,3})>""")
 
     val wordTimings = mutableListOf<WordTiming>()
 
@@ -56,15 +75,13 @@ fun parseRichSyncWords(
         val (minutes, seconds, fraction) = match.destructured
 
         // Convert time to milliseconds
+        // If 2 digits (centiseconds): multiply by 10 to get ms (e.g., 62 -> 620ms)
+        // If 3 digits (milliseconds): use as-is (e.g., 620 -> 620ms)
         val fractionMs = fraction.toLongOrNull() ?: 0L
         val timeMs =
             (minutes.toLongOrNull() ?: 0L) * 60000L +
                 (seconds.toLongOrNull() ?: 0L) * 1000L +
-                when (fraction.length) {
-                    1 -> fractionMs * 100L
-                    2 -> fractionMs * 10L
-                    else -> fractionMs
-                }
+                if (fraction.length == 2) fractionMs * 10L else fractionMs
 
         // Extract text after this timestamp until the next timestamp (or end of string)
         val startPos = match.range.last + 1
@@ -75,13 +92,12 @@ fun parseRichSyncWords(
                 words.length
             }
 
-        // Get the text between timestamps, strip any stray HTML/XML tags, and trim it
-        val textBetween = words.substring(startPos, endPos)
-        val cleanText = decodeHtmlEntities(textBetween.replace(Regex("<[^>]*>"), "")).trim()
+        // Get the text between timestamps and trim it
+        val textBetween = words.substring(startPos, endPos).trim()
 
         // Only add if there's actual text (not just whitespace or empty)
-        if (cleanText.isNotBlank()) {
-            wordTimings.add(WordTiming(text = cleanText, startTimeMs = timeMs))
+        if (textBetween.isNotBlank()) {
+            wordTimings.add(WordTiming(text = decodeHtmlEntities(textBetween), startTimeMs = timeMs))
         }
     }
 

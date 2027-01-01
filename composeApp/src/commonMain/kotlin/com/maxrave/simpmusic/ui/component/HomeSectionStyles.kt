@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -36,7 +55,6 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.maxrave.domain.extension.toHighResThumbnailUrl
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.utils.connectArtists
@@ -48,10 +66,6 @@ import com.maxrave.simpmusic.expect.ui.HorizontalScrollBar
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.extension.smoothScrimBrush
 import com.maxrave.simpmusic.getPlatform
-import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
-import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
-import com.maxrave.simpmusic.ui.navigation.destination.list.PlaylistDestination
-import com.maxrave.simpmusic.ui.navigation.destination.list.PodcastDestination
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.HomeViewModel
@@ -114,35 +128,9 @@ fun HomeDiscoverSection(
                 val info = carouselItemDrawInfo
                 // A neighbour is only brought to the middle; the middle card is the one that plays.
                 val play: () -> Unit = {
-                    if (info.isHero()) {
-                        val videoId = song.videoId
-                        val playlistId = song.playlistId
-                        val browseId = song.browseId
-                        if (!videoId.isNullOrEmpty()) {
-                            song.playRadio(homeViewModel)
-                        } else if (!playlistId.isNullOrEmpty()) {
-                            if (playlistId.startsWith("UC")) {
-                                navController.navigate(ArtistDestination(channelId = playlistId))
-                            } else {
-                                navController.navigate(PlaylistDestination(playlistId = playlistId))
-                            }
-                        } else if (!browseId.isNullOrEmpty()) {
-                            if (browseId.startsWith("UC")) {
-                                navController.navigate(ArtistDestination(channelId = browseId))
-                            } else if (browseId.startsWith("MPSP")) {
-                                navController.navigate(PodcastDestination(podcastId = browseId))
-                            } else {
-                                navController.navigate(AlbumDestination(browseId = browseId))
-                            }
-                        }
-                    } else {
-                        scope.launch { state.animateScrollToItem(index) }
-                    }
+                    if (info.isHero()) song.playRadio(homeViewModel) else scope.launch { state.animateScrollToItem(index) }
                 }
                 val (hoverModifier, hovered) = rememberCardHover(enabled = true)
-                val rawThumb = song.thumbnails.lastOrNull()?.url
-                val highResThumb = remember(rawThumb) { rawThumb?.toHighResThumbnailUrl() }
-                var currentThumbUrl by remember(highResThumb) { mutableStateOf(highResThumb) }
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -157,16 +145,11 @@ fun HomeDiscoverSection(
                         model =
                             ImageRequest
                                 .Builder(LocalPlatformContext.current)
-                                .data(currentThumbUrl)
+                                .data(song.thumbnails.lastOrNull()?.url)
                                 .diskCachePolicy(CachePolicy.ENABLED)
-                                .diskCacheKey(currentThumbUrl)
+                                .diskCacheKey(song.thumbnails.lastOrNull()?.url)
                                 .crossfade(550)
                                 .build(),
-                        onError = {
-                            if (currentThumbUrl != rawThumb && !rawThumb.isNullOrEmpty()) {
-                                currentThumbUrl = rawThumb
-                            }
-                        },
                         contentDescription = null,
                         placeholder = rememberHolderPainter(),
                         error = rememberHolderPainter(),

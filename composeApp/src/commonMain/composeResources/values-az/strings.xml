@@ -145,7 +145,7 @@
     <string name="developer_blog">Tərtibatçı bloqu</string>
     <string name="developer_blog_tagline">Tərtibat qeydləri, təlimatlar &amp; pərdəarxası</string>
     <string name="blog_promo_title">Tərtibatçıdan yenilik</string>
-    <string name="blog_promo_message">AyushMuzic bloqunu ayushmuzic.org-da yenicə açdım — AyushMuzic-in yaranma hekayəsini, musiqi texnologiyaları haqqında dərin yazıları və mühəndislik qeydlərini paylaşıram. Maraqlıdırsa, oxu ✨</string>
+    <string name="blog_promo_message">AyushMuzic bloqunu github.com/jaatayushh/ayushmuzic-da yenicə açdım — AyushMuzic-in yaranma hekayəsini, musiqi texnologiyaları haqqında dərin yazıları və mühəndislik qeydlərini paylaşıram. Maraqlıdırsa, oxu ✨</string>
     <string name="visit_blog">Bloqa keç</string>
     <string name="paypal">PayPal</string>
     <string name="title">Başlıq</string>
@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Bu fəaliyyət oynadıcı keşkəsin siləcək. Davam edilsin?</string>
     <string name="quality_video">Video Keyfiyyəti</string>
     <string name="add_to_queue">Növbəyə əlavə et</string>
-    <string name="add_to_queue_disabled_radio">Növbəyə əlavə et (radio və ya miks oynayarkən deaktivdir)</string>
-    <string name="add_to_queue_disabled_endless">Növbəyə əlavə et (sonsuz növbə aktiv olduqda deaktivdir)</string>
     <string name="download_disabled_live">Yüklə (canlı yayımlar üçün deaktivdir)</string>
     <string name="added_to_queue">Növbəyə əlavə edildi</string>
     <string name="new_release">Yeni buraxılış</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Lirika LRCLIB tərəfindən təmin edilib</string>
     <string name="sync_first">Əvvəlcə bu pleylisti YouTube Music ilə sinxronlaşdır</string>
     <string name="endless_queue">Sonsuz növbə</string>
-    <string name="continue_playing">Oynatmağa davam et</string>
     <string name="continue_playing_endless_subtitle">Növbə bitəndə oxşar mahnıları avtomatik əlavə edir</string>
     <string name="do_not_show_again">Təkrar göstərmə</string>
     <string name="auto_check_for_update">Yeniləmə üçün avtomatik yoxla</string>
@@ -562,7 +559,6 @@
     <string name="ai_api_key">Süni intellekt API açarın</string>
     <string name="invalid_api_key">Yanlış API açarı</string>
     <string name="custom_ai_model_id">Fərdi süni intellekt model ID-si</string>
-    <string name="default_models">Standart modellər "gemini-2.0-flash" və "gpt-4o"-dur</string>
     <string name="invalid">Yanlış</string>
     <string name="ai_model_id_required">Bu təminatçı üçün tələb olunur</string>
     <string name="default_model_kilo">Standart model "kilo-auto/free"-dir</string>
@@ -806,7 +802,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Pleylistləri idxal et</string>
     <string name="import_playlists_from_other_apps">Başqa tətbiqdən pleylistləri idxal et</string>
-    <string name="import_data_intro">İdxal Spotify, Apple Music və ya başqa YT Music müştəri tətbiqindən çevrilmiş pleylistləri, o cümlədən Spotify və ya Apple Music linkindən pleylist və albomları gətirir.\nÇevirmə aləti: https://www.ayushmuzic.org/tools\nAyushMuzic-də yalnız öz formatımızda olan pleylist faylları idxal edilə bilər</string>
+    <string name="import_data_intro">İdxal Spotify, Apple Music və ya başqa YT Music müştəri tətbiqindən çevrilmiş pleylistləri, o cümlədən Spotify və ya Apple Music linkindən pleylist və albomları gətirir.\nÇevirmə aləti: https://github.com/jaatayushh/ayushmuzic\nAyushMuzic-də yalnız öz formatımızda olan pleylist faylları idxal edilə bilər</string>
     <string name="import_reading_file">Fayl oxunur…</string>
     <string name="import_progress_matching">YouTube Music-də mahnılar axtarılır: %2$d mahnıdan %1$d</string>
     <string name="import_progress_songs">%2$d mahnıdan %1$d</string>
@@ -814,7 +810,7 @@
     <string name="import_result_not_found">%1$d mahnı YouTube Music-də tapılmadı və çıxarıldı.</string>
     <string name="import_result_skipped">Mahnısı faylda olmadığı üçün %1$d qeyd keçildi.</string>
     <string name="import_failed">İdxal alınmadı</string>
-    <string name="import_invalid_file">Bu fayl etibarlı AyushMuzic idxal faylı deyil. Əvvəlcə kitabxananı ayushmuzic.org-da çevir.</string>
+    <string name="import_invalid_file">Bu fayl etibarlı AyushMuzic idxal faylı deyil. Əvvəlcə kitabxananı github.com/jaatayushh/ayushmuzic-da çevir.</string>
     <string name="analytics">Analitika</string>
     <string name="select_all">Hamısını seç</string>
     <string name="n_selected">%1$d seçildi</string>
@@ -1052,7 +1048,7 @@
     <string name="library_sync_logins_waiting">%1$s-in qəbul etməsi gözlənilir. Kompüterdə təsdiqlə.</string>
     <string name="library_sync_logins_declined">%1$s girişləri qəbul etmədi.</string>
     <string name="modified_build_title">Qeyri-rəsmi tətbiq</string>
-    <string name="modified_build_message">Başqası tərəfindən dəyişdirilmiş və ya yenidən paketlənmiş qeyri-rəsmi AyushMuzic nüsxəsindən istifadə edirsən. Ondan istifadə etmək olmaz. Rəsmi versiyanı ayushmuzic.org-dan yüklə.</string>
+    <string name="modified_build_message">Başqası tərəfindən dəyişdirilmiş və ya yenidən paketlənmiş qeyri-rəsmi AyushMuzic nüsxəsindən istifadə edirsən. Ondan istifadə etmək olmaz. Rəsmi versiyanı github.com/jaatayushh/ayushmuzic-dan yüklə.</string>
     <string name="taste_title">Musiqi zövqün necədir?</string>
     <string name="taste_invite">Qoy süni intellekt son 12 ayda dinlədiklərini oxuyub sənə desin.</string>
     <string name="taste_loading_title">Musiqi zövqün oxunur…</string>

@@ -1,8 +1,33 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.data.repository
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.maxrave.kotlinytmusicscraper.pages.RadioBuilderParser
+import com.maxrave.domain.data.model.genre.SongGenre
+import com.maxrave.data.genre.SongGenreFetcher
+import com.maxrave.data.audioanalysis.AudioAnalysisContributor
 import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.data.db.datasource.LocalDataSource
 import com.maxrave.data.extension.getFullDataFromDB
+import com.maxrave.data.librarysync.nowMillis
 import com.maxrave.data.mapping.toListTrack
 import com.maxrave.data.mapping.toYouTubeComment
 import com.maxrave.data.mapping.toYouTubeCommentsPage
@@ -10,6 +35,7 @@ import com.maxrave.data.mapping.toSongItemForDownload
 import com.maxrave.data.mapping.toWatchEndpoint
 import com.maxrave.data.radio.AiArtistFilter
 import com.maxrave.data.radio.withoutBlocked
+import com.maxrave.data.watch.HISTORY_CLEARED_KEY
 import com.maxrave.domain.data.entities.QueueEntity
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.SongEntity
@@ -33,6 +59,7 @@ import com.maxrave.domain.utils.YouTubeLikeStatus
 import com.maxrave.domain.utils.isLive
 import com.maxrave.domain.utils.isEndlessQueueId
 import com.maxrave.domain.utils.isRadioQueueId
+import com.maxrave.domain.utils.toTrack
 import com.maxrave.kotlinytmusicscraper.YouTube
 import com.maxrave.kotlinytmusicscraper.models.SongItem
 import com.maxrave.kotlinytmusicscraper.models.WatchEndpoint
@@ -58,6 +85,10 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.toInstant
 import org.koin.mp.KoinPlatform.getKoin
 import kotlin.math.pow
+import com.maxrave.ktorext.network.AppNetwork
+import com.maxrave.data.network.isOnMeteredNetwork
+import com.maxrave.domain.data.entities.PendingDownloadEntity
+import kotlin.time.Clock
 
 private const val TAG = "SongRepositoryImpl"
 private const val COMMENTS_TAG = "Comments"
@@ -68,7 +99,25 @@ internal class SongRepositoryImpl(
     private val youTube: YouTube,
     private val aiArtistFilter: AiArtistFilter,
     private val blockedContentRepository: BlockedContentRepository,
+    private val genreFetcher: SongGenreFetcher,
+    private val audioAnalysisContributor: AudioAnalysisContributor,
 ) : SongRepository {
+    override fun contributeAudioAnalysis(videoId: String) = audioAnalysisContributor.contribute(videoId)
+
+    override fun requestGenres(
+        videoId: String,
+        stored: List<SongGenre>?,
+    ) = genreFetcher.requestFromPlayback(videoId, stored)
+
+    override fun getSongGenres(videoId: String): Flow<List<SongGenre>?> =
+        localDataSource.getSongAsFlow(videoId).map { it?.genres }.distinctUntilChanged()
+
+    override suspend fun lookUpGenres(videoId: String): Boolean = genreFetcher.lookUp(videoId) != null
+
+    // One genre seed through the Radio builder's own id builder, so the 13-character `z` rule holds
+    // ("RDATG0k0r0n7E", Electro house, is exactly 13 characters).
+    override fun genreRadioId(genre: SongGenre): String? = RadioBuilderParser.radioId(listOf("RDAT" + genre.id), emptyList())
+
     override fun getAllSongs(limit: Int): Flow<List<SongEntity>> =
         flow {
             emit(localDataSource.getAllSongs(limit))
@@ -141,8 +190,81 @@ internal class SongRepositoryImpl(
             pending.size
         }
 
+    override fun getPendingDownloads(): Flow<List<PendingDownloadEntity>> = localDataSource.getPendingDownloads()
+
+    override suspend fun getPendingDownloads(reason: Int): List<PendingDownloadEntity> =
+        withContext(Dispatchers.IO) { localDataSource.getPendingDownloadsByReason(reason) }
+
+    override fun getFailedDownloads(): Flow<List<Track>> =
+        localDataSource
+            .getPendingDownloads()
+            .map { rows -> rows.filter { it.reason == PendingDownloadEntity.FAILED } }
+            .distinctUntilChanged()
+            .map { rows ->
+                val songs = localDataSource.getSongByListVideoIdFull(rows.map { it.videoId }).associateBy { it.videoId }
+                // A song cleared with the listening history has only what its download noted.
+                rows.map { row ->
+                    val song =
+                        songs[row.videoId] ?: SongEntity(
+                            videoId = row.videoId,
+                            duration = "",
+                            durationSeconds = 0,
+                            isAvailable = true,
+                            isExplicit = false,
+                            likeStatus = "",
+                            thumbnails = row.thumbnail,
+                            title = row.title,
+                            videoType = "",
+                            category = null,
+                            resultType = null,
+                        )
+                    song.toTrack()
+                }
+            }.flowOn(Dispatchers.IO)
+
+    override suspend fun setPendingDownload(
+        videoId: String,
+        reason: Int,
+        title: String?,
+        thumbnail: String?,
+    ) = withContext(Dispatchers.IO) {
+        val song = localDataSource.getSong(videoId)
+        localDataSource.insertPendingDownload(
+            PendingDownloadEntity(
+                videoId = videoId,
+                reason = reason,
+                title = title ?: song?.title.orEmpty(),
+                thumbnail = thumbnail ?: song?.thumbnails,
+                updatedAt = Clock.System.now().toEpochMilliseconds(),
+            ),
+        )
+    }
+
+    override suspend fun clearPendingDownload(videoId: String) =
+        withContext(Dispatchers.IO) { localDataSource.deletePendingDownload(videoId) }
+
+    override suspend fun clearPendingDownloads(reason: Int?) =
+        withContext(Dispatchers.IO) {
+            if (reason == null) localDataSource.deleteAllPendingDownloads() else localDataSource.deletePendingDownloadsByReason(reason)
+        }
+
+    override suspend fun getMostPlayedLately(count: Int): List<String> =
+        withContext(Dispatchers.IO) {
+            val nowTime = now()
+            val since = LocalDateTime(nowTime.date.minus(SMART_DOWNLOADS_WINDOW_DAYS, DateTimeUnit.DAY), nowTime.time)
+            val top = mutableListOf<String>()
+            for (videoId in rankBySmartDownloadScore(localDataSource.getSongPlaysSince(since), nowTime)) {
+                if (top.size >= count) break
+                val song = localDataSource.getSong(videoId) ?: continue
+                if (MusicVideoType.isAudio(song.videoType) && !song.isLive) top += videoId
+            }
+            top
+        }
+
     override suspend fun runSmartDownloads(count: Int): Int =
         withContext(Dispatchers.IO) {
+            // Downloaded music only holds every automatic download, Smart downloads' removals included.
+            if (AppNetwork.current.offlineOnly) return@withContext 0
             val mark = SongEntity.SMART_DOWNLOAD
             var queued = 0
             try {
@@ -157,6 +279,11 @@ internal class SongRepositoryImpl(
                 val nowTime = now()
                 val since = LocalDateTime(nowTime.date.minus(SMART_DOWNLOADS_WINDOW_DAYS, DateTimeUnit.DAY), nowTime.time)
                 val top = mutableListOf<SongEntity>()
+                // Paused, failed or queued downloads the user started (Pause all leaves them not downloaded).
+                val waiting =
+                    listOf(PendingDownloadEntity.PAUSED, PendingDownloadEntity.FAILED, PendingDownloadEntity.QUEUED)
+                        .flatMap { reason -> localDataSource.getPendingDownloadsByReason(reason) }
+                        .mapTo(HashSet()) { it.videoId }
                 for (videoId in rankBySmartDownloadScore(localDataSource.getSongPlaysSince(since), nowTime)) {
                     if (top.size >= count) break
                     val song = localDataSource.getSong(videoId) ?: continue
@@ -165,10 +292,15 @@ internal class SongRepositoryImpl(
                     if (!MusicVideoType.isAudio(song.videoType) || song.isLive) continue
                     // Downloaded or downloading without the mark: the user downloaded it themselves.
                     if (song.downloadState != DownloadState.STATE_NOT_DOWNLOADED && song.category != mark) continue
+                    // Waiting for the user's Resume or Retry without the mark: theirs as well, never claimed.
+                    if (song.category != mark && song.videoId in waiting) continue
                     top += song
                 }
 
                 top.filter { it.downloadState == DownloadState.STATE_NOT_DOWNLOADED }.forEach { song ->
+                    // Downloaded music only or mobile data can come on mid-pass: the pass ends here,
+                    // before it removes anything, so no download goes for one that cannot come in.
+                    if (AppNetwork.current.offlineOnly || isOnMeteredNetwork()) return@withContext queued
                     // No row updated means the song was deleted meanwhile, and its file would belong to no row.
                     if (localDataSource.updateSongCategory(song.videoId, mark) > 0) {
                         downloadHandler.downloadTrack(song.videoId, song.title, song.thumbnails.orEmpty())
@@ -176,6 +308,8 @@ internal class SongRepositoryImpl(
                     }
                 }
 
+                // Checked once more before removing: the downloads above may all have been in place already.
+                if (AppNetwork.current.offlineOnly || isOnMeteredNetwork()) return@withContext queued
                 // FIFO: the oldest marked download goes first, but never one still in today's top.
                 val keep = top.mapTo(HashSet()) { it.videoId }
                 val marked = localDataSource.getSongsByCategory(mark)
@@ -232,6 +366,8 @@ internal class SongRepositoryImpl(
     override suspend fun clearHistoryAndOrphanedSongs(): Int =
         withContext(Dispatchers.IO) {
             persistLiveQueueBeforeSweep()
+            // A watch may still hold plays from before, and hands them over when it is next in reach.
+            dataStoreManager.putString(HISTORY_CLEARED_KEY, nowMillis().toString())
             localDataSource.deleteAllPlaybackEvents()
             val artists = localDataSource.deleteUnfollowedArtists()
             val notifications = localDataSource.deleteNotificationsOfUnfollowedArtists()
@@ -347,7 +483,8 @@ internal class SongRepositoryImpl(
         likeStatus: Int,
     ) = withContext(Dispatchers.Main) {
         localDataSource.updateLiked(likeStatus, videoId)
-        if (likeStatus == 1 && dataStoreManager.autoDownloadLikedSongs.first() == TRUE) {
+        // Downloaded music only pauses every automatic download until it is turned off.
+        if (likeStatus == 1 && dataStoreManager.autoDownloadLikedSongs.first() == TRUE && !AppNetwork.current.offlineOnly) {
             val song = localDataSource.getSong(videoId)
             if (song != null && song.downloadState != DownloadState.STATE_DOWNLOADED) {
                 Logger.d(TAG, "Auto-downloading liked song: $videoId")

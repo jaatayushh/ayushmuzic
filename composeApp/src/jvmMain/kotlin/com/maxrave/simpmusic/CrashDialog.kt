@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic
 
 import com.maxrave.simpmusic.utils.VersionManager
@@ -26,13 +45,6 @@ object CrashDialog {
 
     fun install() {
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                com.maxrave.simpmusic.telemetry.AyushMuzicTelemetry.reportError(
-                    throwable = throwable,
-                    sourceFile = "DesktopApp.kt",
-                )
-            } catch (_: Exception) {}
-
             try {
                 // Report to Sentry if available
                 if (BuildKonfig.sentryDsn.isNotEmpty()) {
@@ -71,13 +83,13 @@ object CrashDialog {
 
         val stackTrace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
         val versionInfo = try {
-            "AyushMuzic Desktop v${VersionManager.getVersionName()}"
+            "SimpMusic Desktop v${VersionManager.getVersionName()}"
         } catch (_: Exception) {
-            "AyushMuzic Desktop"
+            "SimpMusic Desktop"
         }
 
         val dialog = JDialog().apply {
-            title = "AyushMuzic - Unexpected Error"
+            title = "SimpMusic - Unexpected Error"
             isModal = true
             defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
             preferredSize = Dimension(700, 500)
@@ -90,7 +102,7 @@ object CrashDialog {
 
         // Header
         val headerPanel = JPanel(BorderLayout(8, 4)).apply {
-            val titleLabel = JLabel("AyushMuzic has crashed").apply {
+            val titleLabel = JLabel("SimpMusic has crashed").apply {
                 font = font.deriveFont(Font.BOLD, 16f)
             }
             val subtitleLabel = JLabel(

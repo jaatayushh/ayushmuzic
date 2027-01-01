@@ -132,6 +132,7 @@ kotlin {
             // Other module
             api(projects.common)
             api(projects.domain)
+            api(projects.ktorExt)
             implementation(projects.data)
 
             // Last.fm (gated: real scrobbler for full builds, no-op stub for FOSS builds).
@@ -146,6 +147,9 @@ kotlin {
             api(projects.discord)
             // ListenBrainz: Settings checks a pasted token before saving it.
             implementation(projects.listenbrainz)
+            // Libre.fm login (authorize URL, session exchange) and teal.fm account check, as for ListenBrainz.
+            implementation(projects.librefm)
+            implementation(projects.teal)
 
             // Navigation Compose
             implementation(libs.navigation.compose)

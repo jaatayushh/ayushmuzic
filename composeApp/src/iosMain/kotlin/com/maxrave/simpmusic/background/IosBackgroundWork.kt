@@ -1,7 +1,29 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
 
 package com.maxrave.simpmusic.background
 
+import com.maxrave.domain.mediaservice.handler.DownloadHandler
+import com.maxrave.domain.data.entities.DownloadState
+import com.maxrave.ktorext.getEngine
 import com.eygraber.uri.Uri
 import com.maxrave.data.io.IOS_BACKUP_FOLDER
 import com.maxrave.data.io.documentsDirectory
@@ -25,7 +47,6 @@ import com.maxrave.simpmusic.viewModel.MoreAlbumsViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.writeBackupZip
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
@@ -101,6 +122,17 @@ object IosBackgroundWork {
                 scope.launch {
                     syncLibrary()
                     runDue()
+                    // Waited for, or iOS may suspend the app as soon as the task reports done. The
+                    // downloads it queues go on in the background URL session afterwards.
+                    runCatching { getKoin().get<SharedViewModel>().runPlaylistUpdatesIfDue() }.getOrNull()?.join()
+                    // A download is only in the background URL session once its stream URL is resolved:
+                    // until then it lives in this app's coroutines, which a suspension stops. So the task
+                    // waits for the downloads it set off (expirationHandler ends the wait if iOS cuts in).
+                    runCatching {
+                        getKoin().get<DownloadHandler>().downloadTask.first { tasks ->
+                            tasks.values.none { it == DownloadState.STATE_DOWNLOADING || it == DownloadState.STATE_PREPARING }
+                        }
+                    }
                 }
             refresh.expirationHandler = { job.cancel() }
             job.invokeOnCompletion { refresh.setTaskCompletedWithSuccess(it == null) }
@@ -117,6 +149,7 @@ object IosBackgroundWork {
             UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge,
         ) { _, _ -> }
         runCatching { getKoin().get<SharedViewModel>().runSmartDownloadsIfDue() }
+        runCatching { getKoin().get<SharedViewModel>().runPlaylistUpdatesIfDue() }
         // ponytail: a fixed 5-minute gap between app-open rounds, MainActivity's rule; background
         // refreshes run one too, standing in for Android's 15-minute WorkManager job.
         if (nowMs() - lastLibrarySyncAt >= LIBRARY_SYNC_GAP_MS) {
@@ -265,8 +298,8 @@ object IosBackgroundWork {
         if (!notificationsAllowed()) return
         val commonRepository = getKoin().get<CommonRepository>()
         val xml =
-            HttpClient(Darwin).use { client ->
-                client.get(FEED_URL) { header("User-Agent", "SimpMusic") }.bodyAsText()
+            HttpClient(getEngine()).use { client ->
+                client.get(FEED_URL) { header("User-Agent", "AyushMuzic") }.bodyAsText()
             }
         val nowMillis = nowMs()
         val seenSlugs = HashSet<String>()

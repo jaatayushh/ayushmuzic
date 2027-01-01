@@ -4,9 +4,13 @@ import org.apache.commons.io.FileUtils
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractProguardTask
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
 import java.net.URI
+import java.net.URLClassLoader
 import java.nio.file.FileSystems
 import java.nio.file.Files
+import java.util.jar.JarFile
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -29,6 +33,14 @@ import java.time.format.DateTimeFormatter
 // Refs:
 //   https://blog.jetbrains.com/kotlin/2026/05/new-kmp-default-structure/
 //   https://github.com/HaroonBsf/kmp-conveyor-template
+
+// ASM recomputes the stack maps ProGuard writes wrong (see the AbstractProguardTask block below).
+// Build time only: nothing from it ships in the app.
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath("org.ow2.asm:asm:9.10.1") }
+}
+
 plugins {
     // Order matters: per the Bifrost reference (a known-good Conveyor 2.0
     // + KMP setup), `conveyor` must apply BEFORE `kotlin.multiplatform`.
@@ -153,9 +165,76 @@ tasks.named<hydraulic.conveyor.gradle.WriteConveyorConfigTask>("writeConveyorCon
 // and refuses to load any class from the jar ("Invalid signature file digest for Manifest
 // main attributes"), so the app would not start. ProGuard drops signature files only when
 // it signs the jar itself (proguard-core JarWriter), so they are removed here.
+//
+// The same pass then repairs stack maps ProGuard writes wrong. ProGuard keeps a long/double local
+// alive in a frame after code reuses its slot (Guardsquare/proguard#443, still open in 7.10.0), and
+// the JVM refuses the whole class: 2.9.0's SettingScreen failed with "Type top (current frame,
+// locals[149]) is not assignable to long", so opening Settings crashed the release. The bytecode is
+// right; only the frames are wrong. Every class is linked once to find the ones the verifier
+// refuses, ASM rebuilds just their frames from the bytecode (what AGP's
+// COMPUTE_FRAMES_FOR_INSTRUMENTED_CLASSES does), and the jar is checked again: a class still
+// refused fails the build instead of shipping.
 tasks.withType<AbstractProguardTask>().configureEach {
     val outputDir = destinationDir
     doLast {
+        // Internal names of the classes HotSpot's verifier refuses. getDeclaredMethods links a class,
+        // which verifies it; nothing is initialized. A class this JDK cannot load at all (a newer class
+        // file version, an optional dependency that is not there) is not a stack map problem.
+        fun refusedClasses(jar: File): List<String> =
+            URLClassLoader(arrayOf(jar.toURI().toURL()), ClassLoader.getPlatformClassLoader()).use { loader ->
+                JarFile(jar).use { zip ->
+                    zip
+                        .entries()
+                        .asSequence()
+                        .map { it.name }
+                        .filter { it.endsWith(".class") && !it.startsWith("META-INF/") && !it.endsWith("module-info.class") }
+                        .map { it.removeSuffix(".class") }
+                        .filter { name ->
+                            try {
+                                Class.forName(name.replace('/', '.'), false, loader).declaredMethods
+                                false
+                            } catch (_: VerifyError) {
+                                true
+                            } catch (_: Throwable) {
+                                false
+                            }
+                        }.toList()
+                }
+            }
+
+        // New bytes for [classes], frames rebuilt from their bytecode. Computed with a loader of its
+        // own, closed before the jar is written, so no open handle keeps the jar from being replaced.
+        fun rebuiltFrames(
+            jar: File,
+            classes: List<String>,
+        ): Map<String, ByteArray> =
+            URLClassLoader(arrayOf(jar.toURI().toURL()), ClassLoader.getPlatformClassLoader()).use { loader ->
+                classes.associateWith { name ->
+                    val writer =
+                        object : ClassWriter(ClassWriter.COMPUTE_FRAMES) {
+                            // ASM's own default, run against the jar's classes rather than the build's.
+                            override fun getCommonSuperClass(
+                                type1: String,
+                                type2: String,
+                            ): String {
+                                val first = Class.forName(type1.replace('/', '.'), false, loader)
+                                val second = Class.forName(type2.replace('/', '.'), false, loader)
+                                if (first.isAssignableFrom(second)) return type1
+                                if (second.isAssignableFrom(first)) return type2
+                                if (first.isInterface || second.isInterface) return "java/lang/Object"
+                                var common = first
+                                do {
+                                    common = common.superclass
+                                } while (!common.isAssignableFrom(second))
+                                return common.name.replace('.', '/')
+                            }
+                        }
+                    val original = checkNotNull(loader.getResourceAsStream("$name.class")).use { it.readBytes() }
+                    ClassReader(original).accept(writer, ClassReader.SKIP_FRAMES)
+                    writer.toByteArray()
+                }
+            }
+
         val signatureFile = Regex("""(?i).+\.(SF|RSA|DSA|EC)|SIG-.*""")
         outputDir.get().asFile.listFiles { file -> file.extension == "jar" }?.forEach { jar ->
             // `java.nio...` written out in full does not resolve here: in a Gradle Kotlin
@@ -172,6 +251,19 @@ tasks.withType<AbstractProguardTask>().configureEach {
                 // all, while bcprov is still a dependency, means its files were renamed.
                 logger.lifecycle("Signature files removed from ${jar.name}: ${signatures.joinToString { it.fileName.toString() }.ifEmpty { "none" }}")
             }
+            // After the signature files are gone: with them, the JVM would refuse every class.
+            val refused = refusedClasses(jar)
+            if (refused.isNotEmpty()) {
+                val rebuilt = rebuiltFrames(jar, refused)
+                FileSystems.newFileSystem(jar.toPath()).use { zip ->
+                    rebuilt.forEach { (name, bytes) -> Files.write(zip.getPath("$name.class"), bytes) }
+                }
+                val stillRefused = refusedClasses(jar)
+                check(stillRefused.isEmpty()) {
+                    "The JVM still refuses these classes in ${jar.name} after their stack maps were rebuilt: $stillRefused"
+                }
+            }
+            logger.lifecycle("Stack maps rebuilt in ${jar.name}: ${refused.joinToString().ifEmpty { "none" }}")
         }
     }
 }
@@ -226,9 +318,10 @@ compose.desktop {
                             <key>CFBundleTypeRole</key>
                             <string>Viewer</string>
                             <key>CFBundleURLName</key>
-                            <string>com.maxrave.simpmusic.deeplink</string>
+                            <string>com.ayush.muzic.deeplink</string>
                             <key>CFBundleURLSchemes</key>
                             <array>
+                                <string>ayushmuzic</string>
                                 <string>simpmusic</string>
                             </array>
                         </dict>
@@ -244,7 +337,7 @@ compose.desktop {
                     libs.versions.version.name
                         .get()
                         .removeSuffix("-hf")
-                iconFile.set(rootDir.resolve("composeApp/icon/rounded_app_icon.ico"))
+                iconFile.set(rootDir.resolve("composeApp/icon/circle_app_icon.ico"))
             }
             linux {
                 includeAllModules = true
@@ -252,7 +345,7 @@ compose.desktop {
                     libs.versions.version.name
                         .get()
                         .removeSuffix("-hf")
-                iconFile.set(rootDir.resolve("composeApp/icon/rounded_app_icon.png"))
+                iconFile.set(rootDir.resolve("composeApp/icon/circle_app_icon.png"))
             }
         }
 
@@ -382,7 +475,7 @@ tasks.register("packageConveyorAppImage") {
     )
 
     doLast {
-        val appName = "AyushMuzic"
+        val appName = "SimpMusic"
         val conveyorOutput = rootDir.resolve("output")
         if (!conveyorOutput.exists()) {
             throw GradleException(
@@ -426,7 +519,7 @@ tasks.register("packageConveyorAppImage") {
         FileUtils.copyDirectory(conveyorOutput, appDir)
 
         // Ensure top-level PNG icon expected by appimagetool exists.
-        val iconSrc = rootDir.resolve("composeApp/icon/rounded_app_icon.png")
+        val iconSrc = rootDir.resolve("composeApp/icon/circle_app_icon.png")
         val iconDst = appDir.resolve("simpmusic.png")
         if (!iconDst.exists() && iconSrc.exists()) {
             FileUtils.copyFile(iconSrc, iconDst)
@@ -446,14 +539,14 @@ tasks.register("packageConveyorAppImage") {
             """[Desktop Entry]
             |Type=Application
             |Version=1.0
-            |Name=AyushMuzic
-            |Comment=AyushMuzic v$versionName - YouTube Music Client
+            |Name=SimpMusic
+            |Comment=SimpMusic v$versionName - FOSS YouTube Music Client
             |Exec=bin/simpmusic %u
             |Icon=simpmusic
             |Terminal=false
             |Categories=Audio;AudioVideo;
-            |StartupWMClass=AyushMuzic
-            |MimeType=x-scheme-handler/simpmusic;x-scheme-handler/ayushmuzic;x-scheme-handler/wordbyword;
+            |StartupWMClass=SimpMusic
+            |MimeType=x-scheme-handler/simpmusic;x-scheme-handler/wordbyword;
             |
             """.trimMargin(),
         )

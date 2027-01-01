@@ -145,7 +145,7 @@
     <string name="developer_blog">डेवलपर ब्लॉग</string>
     <string name="developer_blog_tagline">डेव नोट्स, ट्यूटोरियल और पर्दे के पीछे की बातें पढ़ें</string>
     <string name="blog_promo_title">डेवलपर की ओर से कुछ नया</string>
-    <string name="blog_promo_message">मैंने अभी ayushmuzic.org पर AyushMuzic ब्लॉग शुरू किया है — AyushMuzic के पीछे की कहानी, म्यूज़िक-टेक पर गहराई से लेख और इंजीनियरिंग नोट्स। अगर आप उत्सुक हैं तो ज़रूर पढ़ें ✨</string>
+    <string name="blog_promo_message">मैंने अभी github.com/jaatayushh/ayushmuzic पर AyushMuzic ब्लॉग शुरू किया है — AyushMuzic के पीछे की कहानी, म्यूज़िक-टेक पर गहराई से लेख और इंजीनियरिंग नोट्स। अगर आप उत्सुक हैं तो ज़रूर पढ़ें ✨</string>
     <string name="visit_blog">ब्लॉग पर जाएँ</string>
     <string name="paypal">पेयपाल</string>
     <string name="title">शीर्षक</string>
@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">यह कार्य प्लेयर कैश को हटा देगा। जारी रखें?</string>
     <string name="quality_video">वीडियो गुणवत्ता</string>
     <string name="add_to_queue">कतार में जोड़ें</string>
-    <string name="add_to_queue_disabled_radio">कतार में जोड़ें (रेडियो या मिक्स चलते समय बंद)</string>
-    <string name="add_to_queue_disabled_endless">कतार में जोड़ें (अंतहीन कतार चालू होने पर बंद)</string>
     <string name="download_disabled_live">डाउनलोड करें (लाइव स्ट्रीम के लिए बंद)</string>
     <string name="added_to_queue">कतार में जोड़ दिया गया</string>
     <string name="new_release">नई रिलीज</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">गीत LRCLIB द्वारा प्रदान किए गए</string>
     <string name="sync_first">पहले इस प्लेलिस्ट को YouTube Music के साथ सिंक करें</string>
     <string name="endless_queue">अंतहीन कतार</string>
-    <string name="continue_playing">चलाना जारी रखें</string>
     <string name="continue_playing_endless_subtitle">कतार खत्म होने पर मिलते-जुलते गाने अपने-आप जोड़ता है</string>
     <string name="do_not_show_again">दोबारा न दिखाएं</string>
     <string name="auto_check_for_update">अपडेट की स्वतः जाँच</string>
@@ -562,7 +559,6 @@
     <string name="ai_api_key">आपकी एआई एपीआई कुंजी</string>
     <string name="invalid_api_key">अमान्य एपीआई कुंजी</string>
     <string name="custom_ai_model_id">कस्टम एआई मॉडल आईडी</string>
-    <string name="default_models">डिफ़ॉल्ट मॉडल "gemini-2.0-flash" और "gpt-4o" हैं</string>
     <string name="invalid">अमान्य</string>
     <string name="ai_model_id_required">इस प्रदाता के लिए ज़रूरी</string>
     <string name="default_model_kilo">डिफ़ॉल्ट मॉडल "kilo-auto/free" है</string>
@@ -806,7 +802,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">प्लेलिस्ट इम्पोर्ट करें</string>
     <string name="import_playlists_from_other_apps">किसी दूसरे ऐप से प्लेलिस्ट इम्पोर्ट करें</string>
-    <string name="import_data_intro">इम्पोर्ट से Spotify, Apple Music या किसी दूसरे YT Music क्लाइंट ऐप से बदली गई प्लेलिस्ट आती हैं, जिनमें Spotify या Apple Music लिंक से प्लेलिस्ट और एल्बम भी शामिल हैं।\nबदलने का टूल: https://www.ayushmuzic.org/tools\nAyushMuzic में सिर्फ़ हमारे अपने फ़ॉर्मैट की प्लेलिस्ट फ़ाइलें इम्पोर्ट की जा सकती हैं</string>
+    <string name="import_data_intro">इम्पोर्ट से Spotify, Apple Music या किसी दूसरे YT Music क्लाइंट ऐप से बदली गई प्लेलिस्ट आती हैं, जिनमें Spotify या Apple Music लिंक से प्लेलिस्ट और एल्बम भी शामिल हैं।\nबदलने का टूल: https://github.com/jaatayushh/ayushmuzic\nAyushMuzic में सिर्फ़ हमारे अपने फ़ॉर्मैट की प्लेलिस्ट फ़ाइलें इम्पोर्ट की जा सकती हैं</string>
     <string name="import_reading_file">फ़ाइल पढ़ी जा रही है…</string>
     <string name="import_progress_matching">YouTube Music पर गाने खोजे जा रहे हैं: %2$d में से %1$d</string>
     <string name="import_progress_songs">%2$d में से %1$d गाने</string>
@@ -814,7 +810,7 @@
     <string name="import_result_not_found">%1$d गाने YouTube Music पर नहीं मिले और छोड़ दिए गए।</string>
     <string name="import_result_skipped">%1$d प्रविष्टियाँ छोड़ी गईं क्योंकि उनका गाना फ़ाइल में नहीं था।</string>
     <string name="import_failed">इम्पोर्ट विफल रहा</string>
-    <string name="import_invalid_file">यह फ़ाइल मान्य AyushMuzic इम्पोर्ट फ़ाइल नहीं है। पहले ayushmuzic.org पर अपनी लाइब्रेरी कन्वर्ट करें।</string>
+    <string name="import_invalid_file">यह फ़ाइल मान्य AyushMuzic इम्पोर्ट फ़ाइल नहीं है। पहले github.com/jaatayushh/ayushmuzic पर अपनी लाइब्रेरी कन्वर्ट करें।</string>
     <string name="analytics">आँकड़े</string>
     <string name="select_all">सभी चुनें</string>
     <string name="n_selected">%1$d चुने गए</string>
@@ -922,6 +918,7 @@
     <string name="wrapped_biggest_day_plays">प्ले — आम दिन के %1$s के मुकाबले</string>
     <string name="wrapped_biggest_day_caption">उस दिन आपने %1$s को %2$s बार चलाया।</string>
     <string name="wrapped_type_title">आप कैसे सुनते हैं, इसकी पाँच झलकियाँ</string>
+    <string name="wrapped_type_the">द</string>
     <string name="wrapped_archetype_regular">नियमित श्रोता</string>
     <string name="wrapped_archetype_explorer">खोजी</string>
     <string name="wrapped_archetype_omnivore">सर्वभक्षी</string>
@@ -1051,7 +1048,7 @@
     <string name="library_sync_logins_waiting">%1$s के स्वीकार करने का इंतज़ार। कंप्यूटर पर पुष्टि करें।</string>
     <string name="library_sync_logins_declined">%1$s ने साइन-इन स्वीकार नहीं किए।</string>
     <string name="modified_build_title">अनौपचारिक ऐप</string>
-    <string name="modified_build_message">आप AyushMuzic की एक अनौपचारिक कॉपी इस्तेमाल कर रहे हैं जिसे किसी और ने बदला या दोबारा पैक किया है। इसका इस्तेमाल नहीं किया जा सकता। आधिकारिक संस्करण ayushmuzic.org से डाउनलोड करें।</string>
+    <string name="modified_build_message">आप AyushMuzic की एक अनौपचारिक कॉपी इस्तेमाल कर रहे हैं जिसे किसी और ने बदला या दोबारा पैक किया है। इसका इस्तेमाल नहीं किया जा सकता। आधिकारिक संस्करण github.com/jaatayushh/ayushmuzic से डाउनलोड करें।</string>
     <string name="taste_title">आपका संगीत का स्वाद कैसा है?</string>
     <string name="taste_invite">AI को आपके पिछले 12 महीनों की सुनवाई पढ़कर बताने दें।</string>
     <string name="taste_loading_title">आपका संगीत स्वाद पढ़ा जा रहा है…</string>

@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.data.mediaservice.mac
 
 import com.maxrave.logger.Logger
@@ -11,7 +30,11 @@ import com.sun.jna.Pointer
 import com.sun.jna.Structure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.net.URL
+import com.maxrave.ktorext.getEngine
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.statement.readRawBytes
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -775,13 +798,17 @@ class MacOSMediaIntegration private constructor() {
         }
     }
 
+    // Through the app's network settings (proxy, Secure DNS, "Downloaded music only"), as every request is.
+    private val artworkClient by lazy { HttpClient(getEngine()) { expectSuccess = true } }
+
     /**
      * Download image data from URL
      */
-    private fun downloadImageData(urlString: String): ByteArray? =
+    private suspend fun downloadImageData(urlString: String): ByteArray? =
         try {
-            val url = URL(urlString)
-            url.openStream().use { it.readBytes() }
+            artworkClient.get(urlString).readRawBytes()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.e(TAG, "Failed to download image: ${e.message}")
             null

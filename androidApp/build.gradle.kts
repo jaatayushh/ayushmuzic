@@ -96,9 +96,9 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -113,7 +113,6 @@ android {
             }
         }
         debug {
-            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
         }
     }
@@ -190,11 +189,19 @@ dependencies {
 
     implementation(projects.composeApp)
     implementation(projects.data)
+    // The blog feed check goes through the app's network settings (getEngine).
+    implementation(projects.ktorExt)
 
     if (isFullBuild) {
         implementation(projects.crashlytics)
     } else {
         implementation(projects.crashlyticsEmpty)
+    }
+    // The Wear OS app: Google's Data Layer, so Full builds only.
+    if (isFullBuild) {
+        implementation(projects.watchLink)
+    } else {
+        implementation(projects.watchLinkEmpty)
     }
 }
 

@@ -1,3 +1,22 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 @file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 package com.maxrave.simpmusic.expect.ui
 
@@ -5,6 +24,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
+import com.maxrave.ktorext.network.applyAppProxyToWebKit
 import com.maxrave.simpmusic.webViewLinkBridge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -55,7 +75,7 @@ actual fun PlatformWebView(state: MutableState<WebViewState>, initUrl: String,
     val linkSafeDelegate = remember(delegate) { webViewLinkBridge?.wrap(delegate) ?: delegate }
     Box(Modifier.fillMaxSize()) {
         UIKitView(factory = {
-            WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = WKWebViewConfiguration()).apply {
+            WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = WKWebViewConfiguration().apply { applyAppProxyToWebKit(websiteDataStore) }).apply {
                 navigationDelegate = linkSafeDelegate
                 customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1"
                 val request = NSURLRequest(NSURL.URLWithString(initUrl)!!)
@@ -107,7 +127,7 @@ actual fun DiscordWebView(state: MutableState<WebViewState>, aboveContent: @Comp
     }
     Box(Modifier.fillMaxSize()) {
         UIKitView(factory = {
-            WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = WKWebViewConfiguration()).apply {
+            WKWebView(frame = kotlinx.cinterop.cValue { }, configuration = WKWebViewConfiguration().apply { applyAppProxyToWebKit(websiteDataStore) }).apply {
                 navigationDelegate = linkSafeDelegate
                 webView = this
                 loadRequest(NSURLRequest(NSURL.URLWithString("https://discord.com/login")!!))

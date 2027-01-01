@@ -1,5 +1,27 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
+import com.maxrave.simpmusic.ui.tips.FeatureTipCoordinator
+import com.maxrave.ktorext.getEngine
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -62,6 +84,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -105,17 +128,16 @@ import com.eygraber.uri.Uri
 import com.kmpalette.loader.rememberNetworkLoader
 import com.kmpalette.rememberDominantColorState
 import com.maxrave.common.CHART_SUPPORTED_COUNTRY
-import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
+import com.maxrave.domain.data.model.home.isListenAgain
+import com.maxrave.domain.data.model.home.speedDial
 import com.maxrave.domain.data.model.intent.GenericIntent
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
-import com.maxrave.domain.mediaservice.handler.PlaylistType
-import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
@@ -142,10 +164,12 @@ import com.maxrave.simpmusic.ui.component.DropdownButton
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.ExpandableChip
 import com.maxrave.simpmusic.ui.component.FootgunsStarDialog
+import com.maxrave.simpmusic.ui.component.HelpFeedbackSheet
 import com.maxrave.simpmusic.ui.component.HomeDiscoverSection
 import com.maxrave.simpmusic.ui.component.HomeItem
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
-import com.maxrave.simpmusic.ui.component.HomeShimmer
+import com.maxrave.simpmusic.ui.component.HomeSectionHeader
+import com.maxrave.simpmusic.ui.component.HomeSpeedDial
 import com.maxrave.simpmusic.ui.component.ItemArtistChart
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
 import com.maxrave.simpmusic.ui.component.LocalNowPlayingOpen
@@ -160,7 +184,10 @@ import com.maxrave.simpmusic.ui.component.ReviewDialog
 import com.maxrave.simpmusic.ui.component.SectionHeaderButton
 import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
 import com.maxrave.simpmusic.ui.component.homeCardAspectRatio
+import com.maxrave.simpmusic.ui.component.playRadio
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
+import com.maxrave.simpmusic.ui.component.speedDialHeader
+import com.maxrave.simpmusic.ui.icon.Help
 import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Person
 import com.maxrave.simpmusic.ui.icon.SimpIcons
@@ -200,7 +227,6 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
 import io.ktor.http.Url
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -230,6 +256,7 @@ import simpmusic.composeapp.generated.resources.log_in_to_YouTube
 import simpmusic.composeapp.generated.resources.log_in_warning
 import simpmusic.composeapp.generated.resources.mood
 import simpmusic.composeapp.generated.resources.notification
+import simpmusic.composeapp.generated.resources.help_and_feedback
 import simpmusic.composeapp.generated.resources.party
 import simpmusic.composeapp.generated.resources.play_all
 import simpmusic.composeapp.generated.resources.quick_picks
@@ -237,6 +264,7 @@ import simpmusic.composeapp.generated.resources.relax
 import simpmusic.composeapp.generated.resources.romance
 import simpmusic.composeapp.generated.resources.sad
 import simpmusic.composeapp.generated.resources.sleep
+import simpmusic.composeapp.generated.resources.speed_dial
 import simpmusic.composeapp.generated.resources.top_artists
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.what_is_best_choice_today
@@ -285,16 +313,32 @@ fun HomeScreen(
     val isScrollingUp by scrollState.isScrollingUp()
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
     val homeData by viewModel.homeItemList.collectAsStateWithLifecycle()
+    // Speed dial takes the place of YouTube's Listen again and always stands first.
+    val speedDialPins by viewModel.speedDialPins.collectAsStateWithLifecycle()
+    val heardOften by viewModel.heardOften.collectAsStateWithLifecycle()
+    val hasSpeedDial by viewModel.hasSpeedDial.collectAsStateWithLifecycle()
+    val dial =
+        remember(homeData, speedDialPins, heardOften, hasSpeedDial) {
+            if (hasSpeedDial) speedDial(homeData, speedDialPins, heardOften) else emptyList()
+        }
+    val speedDialTitle = stringResource(Res.string.speed_dial)
+    val listenAgain = remember(homeData) { homeData.firstOrNull { it.isListenAgain } }
     // Any shelf YouTube heads with the listener's own avatar over its title (Listen again is one of
     // several). Home's header already shows the avatar, so those shelves drop it and keep their name
     // and title. Matched on the name rather than on any shelf title, the way the old Welcome back row did.
     val homeShelves =
-        remember(homeData, accountInfo) {
+        remember(homeData, accountInfo, dial.isEmpty(), speedDialTitle) {
+            val shelves =
+                if (dial.isEmpty()) {
+                    homeData
+                } else {
+                    listOf(speedDialHeader(speedDialTitle, listenAgain)) + homeData.filterNot { it.isListenAgain }
+                }
             val accountName = accountInfo?.first
             if (accountName.isNullOrBlank()) {
-                homeData
+                shelves
             } else {
-                homeData.map {
+                shelves.map {
                     if (it.subtitle.equals(accountName, ignoreCase = true)) it.copy(thumbnail = null) else it
                 }
             }
@@ -304,6 +348,7 @@ fun HomeScreen(
     val moodMomentAndGenre by viewModel.exploreMoodItem.collectAsStateWithLifecycle()
     val chartLoading by viewModel.loadingChart.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
+    val offlineOnly by viewModel.offlineOnly.collectAsStateWithLifecycle()
     val regionChart by viewModel.regionCodeChart.collectAsStateWithLifecycle()
     val reloadDestination by sharedViewModel.reloadDestination.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
@@ -353,7 +398,7 @@ fun HomeScreen(
     // leaving the tint as it was.
     val headerImage by viewModel.homeBackground.collectAsStateWithLifecycle()
     var headerImageFailed by remember(headerImage) { mutableStateOf(false) }
-    val networkLoader = rememberNetworkLoader(HttpClient(CIO))
+    val networkLoader = rememberNetworkLoader(HttpClient(getEngine()))
     val dominantColorState =
         rememberDominantColorState(
             defaultColor = backgroundColor,
@@ -409,6 +454,14 @@ fun HomeScreen(
     // Derived, so scrolling recomposes only when the page reaches or leaves its very top.
     val atTop by remember {
         derivedStateOf { scrollState.firstVisibleItemIndex == 0 && scrollState.firstVisibleItemScrollOffset == 0 }
+    }
+    // A LazyColumn keeps its first visible item where it is, so Speed dial coming in over it, with the first pin
+    // made while Home shows, would be out of sight.
+    DisposableEffect(dial.isEmpty()) {
+        if (scrollState.firstVisibleItemIndex == 0) {
+            scrollState.requestScrollToItem(0, scrollState.firstVisibleItemScrollOffset)
+        }
+        onDispose { }
     }
     val hazeState =
         rememberHazeState()
@@ -580,44 +633,51 @@ fun HomeScreen(
     // open count and the lyrics-sharing flag load just after the first frame) and for the update check
     // started at launch, however long that takes, so an update dialog comes first. Then it takes the
     // first banner this version has not shown yet.
+    var promoDecisionDone by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (promoLaunchDecided) return@LaunchedEffect
-        // Marked at the start, not the end: leaving Home cancels this for good (by then the user is
-        // busy elsewhere), and a value written while Home is being left would not be saved.
-        promoLaunchDecided = true
-        snapshotFlow { openAppTime }.first { it > 0 }
-        delay(PROMO_SETTLE_MS)
-        sharedViewModel.isCheckingUpdate.first { !it }
-        if (userStarted) {
-            Logger.i("Promo", "Skipped: the user started before the banner's turn")
-            return@LaunchedEffect
-        }
-        val localTracking = sharedViewModel.getLocalTrackingEnabled().first() == TRUE
-        val youTubeLoggedIn = sharedViewModel.getYouTubeLoggedIn().first() == TRUE
-        val shown = sharedViewModel.shownPromos()
-        val promos = sharedViewModel.cachedPromos().first()
-        val os = osRequirementOf(getPlatform().osName())
-        val eligible = eligiblePromos(promos, VersionManager.getVersionName(), language, localTracking, youTubeLoggedIn, os)
-        val banner =
-            eligible
-                .firstOrNull { (promo, _) -> promo.id.orEmpty() !in shown }
-                ?.let { (promo, url) -> PromoBannerData(id = promo.id.orEmpty(), imageUrl = url, link = promo.link.orEmpty()) }
-        when {
-            banner == null ->
-                Logger.i(
-                    "Promo",
-                    "Nothing to show: ${eligible.size} of ${promos.size} banners usable here " +
-                        "(local tracking ${if (localTracking) "on" else "off"}, " +
-                        "YouTube ${if (youTubeLoggedIn) "signed in" else "signed out"}), " +
-                        "already shown in ${VersionManager.getVersionName()}: $shown",
-                )
-
-            userStarted -> Logger.i("Promo", "Skipped ${banner.id}: the user started before its turn")
-
-            else -> {
-                Logger.i("Promo", "Picked ${banner.id}, waiting for its turn")
-                promoBanner = banner
+        // Home's tooltips wait until this decision is over, and for the banner it picks.
+        try {
+            if (promoLaunchDecided) return@LaunchedEffect
+            // Marked at the start, not the end: leaving Home cancels this for good (by then the user is
+            // busy elsewhere), and a value written while Home is being left would not be saved.
+            promoLaunchDecided = true
+            snapshotFlow { openAppTime }.first { it > 0 }
+            delay(PROMO_SETTLE_MS)
+            sharedViewModel.isCheckingUpdate.first { !it }
+            if (userStarted) {
+                Logger.i("Promo", "Skipped: the user started before the banner's turn")
+                return@LaunchedEffect
             }
+            val localTracking = sharedViewModel.getLocalTrackingEnabled().first() == TRUE
+            val youTubeLoggedIn = sharedViewModel.getYouTubeLoggedIn().first() == TRUE
+            val shown = sharedViewModel.shownPromos()
+            val promos = sharedViewModel.cachedPromos().first()
+            val os = osRequirementOf(getPlatform().osName())
+            val eligible = eligiblePromos(promos, VersionManager.getVersionName(), language, localTracking, youTubeLoggedIn, os)
+            val banner =
+                eligible
+                    .firstOrNull { (promo, _) -> promo.id.orEmpty() !in shown }
+                    ?.let { (promo, url) -> PromoBannerData(id = promo.id.orEmpty(), imageUrl = url, link = promo.link.orEmpty()) }
+            when {
+                banner == null ->
+                    Logger.i(
+                        "Promo",
+                        "Nothing to show: ${eligible.size} of ${promos.size} banners usable here " +
+                            "(local tracking ${if (localTracking) "on" else "off"}, " +
+                            "YouTube ${if (youTubeLoggedIn) "signed in" else "signed out"}), " +
+                            "already shown in ${VersionManager.getVersionName()}: $shown",
+                    )
+
+                userStarted -> Logger.i("Promo", "Skipped ${banner.id}: the user started before its turn")
+
+                else -> {
+                    Logger.i("Promo", "Picked ${banner.id}, waiting for its turn")
+                    promoBanner = banner
+                }
+            }
+    
+        } finally {
+            promoDecisionDone = true
         }
     }
     // Everything that keeps the banner off screen: any other dialog (it waits its turn behind them),
@@ -629,6 +689,9 @@ fun HomeScreen(
             if (getPlatform() == Platform.Desktop) Lifecycle.State.STARTED else Lifecycle.State.RESUMED,
         )
     val promoBlocked = otherDialogOpen || nowPlayingOpen || !homeInFront
+    val tipCoordinator = koinInject<FeatureTipCoordinator>()
+    val homeTipHold = !promoDecisionDone || promoBanner != null || otherDialogOpen
+    LaunchedEffect(homeTipHold) { tipCoordinator.setHold("home_promo", homeTipHold) }
     // It draws only once the banner has gone a moment unblocked since it was decided. The wait belongs
     // to that banner, so nothing left over from before it arrived can let it through early: it never
     // flashes in the gap between two dialogs, and the update dialog, raised a frame after its check
@@ -772,11 +835,12 @@ fun HomeScreen(
                 )
             },
         ) {
-            Crossfade(targetState = loading, label = "Home Shimmer") { loading ->
+            Crossfade(targetState = loading && !offlineOnly, label = "Home loading") { loading ->
                 if (!loading) {
-                    if (homeData.isEmpty()) {
+                    if (homeData.isEmpty() || offlineOnly) {
                         OfflineErrorState(
-                            onRetry = onRefresh,
+                            offlineOnly = offlineOnly,
+                            onRetry = if (offlineOnly) viewModel::turnOffOfflineOnly else onRefresh,
                             onOpenDownloaded = {
                                 navController.navigate(
                                     LibraryDynamicPlaylistDestination(
@@ -791,8 +855,13 @@ fun HomeScreen(
                         state = scrollState,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        itemsIndexed(homeShelves, key = { _, item ->
-                            item.hashCode().toString() + (mainHomeThumbnail ?: "nothumb")
+                        itemsIndexed(homeShelves, key = { index, item ->
+                            // One key whatever stands in it, so a new pin leaves it on the page it is on.
+                            if (index == 0 && dial.isNotEmpty()) {
+                                "speed_dial"
+                            } else {
+                                item.hashCode().toString() + (mainHomeThumbnail ?: "nothumb")
+                            }
                         }) { index, item ->
                             Box {
                                 if (index == 0) {
@@ -872,7 +941,22 @@ fun HomeScreen(
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.
                                     if (getPlatform() != Platform.Android) Spacer(modifier = Modifier.height(8.dp))
-                                    if (index == 0 || item.title.equals("Quick picks", ignoreCase = true) || item.title == stringResource(Res.string.quick_picks) || item.isSongCardShelf()) {
+                                    val rows = item.songRows()
+                                    if (index == 0 && dial.isNotEmpty()) {
+                                        HomeSpeedDial(
+                                            items = dial,
+                                            header = item,
+                                            navController = navController,
+                                            viewModel = viewModel,
+                                        )
+                                    } else if (rows != null) {
+                                        SongRowsShelf(
+                                            homeItem = item,
+                                            rows = rows,
+                                            navController = navController,
+                                            viewModel = viewModel,
+                                        )
+                                    } else if (item.isSongCardShelf()) {
                                         HomeDiscoverSection(
                                             data = item,
                                             navController = navController,
@@ -1002,16 +1086,7 @@ fun HomeScreen(
                             ),
                     )
                 } else {
-                    Column {
-                        Spacer(
-                            Modifier.height(
-                                with(LocalDensity.current) {
-                                    topAppBarHeightPx.toDp()
-                                } + 8.dp,
-                            ),
-                        )
-                        HomeShimmer()
-                    }
+                    CenterLoadingBox(Modifier.fillMaxSize())
                 }
             }
         }
@@ -1072,11 +1147,13 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.padding(start = 16.dp, end = 8.dp)) {
-                        HomeAccountButton(
-                            accountName = accountInfo?.first,
-                            thumbnailUrl = accountInfo?.second,
-                            navController = navController,
-                        )
+                        FeatureTip("home_avatar") {
+                            HomeAccountButton(
+                                accountName = accountInfo?.first,
+                                thumbnailUrl = accountInfo?.second,
+                                navController = navController,
+                            )
+                        }
                     }
                     BoxWithConstraints(
                         Modifier
@@ -1108,19 +1185,21 @@ fun HomeScreen(
                                     moodExpanded = false
                                     viewModel.setParams(null)
                                 }
-                                ExpandableChip(
-                                    text = stringResource(Res.string.mood),
-                                    options = homeMoods.map { stringResource(it.first) },
-                                    selectedIndex = homeMoods.indexOfFirst { it.second == params }.takeIf { it >= 0 },
-                                    expanded = moodExpanded,
-                                    onExpandedChange = { moodExpanded = it },
-                                    onSelect = { index ->
-                                        moodExpanded = false
-                                        viewModel.setParams(homeMoods[index].second)
-                                    },
-                                    isAnimated = loading,
-                                    backdrop = chipBackdrop,
-                                )
+                                FeatureTip("home_moods") {
+                                    ExpandableChip(
+                                        text = stringResource(Res.string.mood),
+                                        options = homeMoods.map { stringResource(it.first) },
+                                        selectedIndex = homeMoods.indexOfFirst { it.second == params }.takeIf { it >= 0 },
+                                        expanded = moodExpanded,
+                                        onExpandedChange = { moodExpanded = it },
+                                        onSelect = { index ->
+                                            moodExpanded = false
+                                            viewModel.setParams(homeMoods[index].second)
+                                        },
+                                        isAnimated = loading,
+                                        backdrop = chipBackdrop,
+                                    )
+                                }
                             }
                             if (!createPinned) {
                                 Box(Modifier.padding(start = 8.dp)) { createActions() }
@@ -1197,6 +1276,7 @@ private fun HomeAccountButton(
     navController: NavController,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
     // Sign-out blanks the stored account name, so a blank name is the signed-out state.
     val signedIn = !accountName.isNullOrBlank()
     val displayName = if (signedIn) accountName.orEmpty() else stringResource(Res.string.guest)
@@ -1255,6 +1335,15 @@ private fun HomeAccountButton(
                     navController.navigate(NotificationDestination)
                 },
             )
+            // Where YouTube Music keeps it too: profile picture > Help & feedback.
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.help_and_feedback), style = typo().bodyMedium) },
+                leadingIcon = { Icon(SimpIcons.Help, contentDescription = null) },
+                onClick = {
+                    menuOpen = false
+                    showHelp = true
+                },
+            )
             if (!signedIn) {
                 Button(
                     onClick = {
@@ -1271,6 +1360,7 @@ private fun HomeAccountButton(
             }
         }
     }
+    if (showHelp) HelpFeedbackSheet(onDismiss = { showHelp = false })
 }
 
 @Composable
@@ -1321,9 +1411,16 @@ private fun AccountAvatar(
 // column stretched across the whole screen, so every row there is capped instead.
 private val LandscapeGridItemMaxWidth = 400.dp
 
+// How many rows the songs of a shelf stand in, when YouTube stacks them (numItemsPerColumn: Quick picks, Song mixes,
+// Heard in Shorts); null for a shelf of cards. Read off the shelf, never off its title, which YouTube translates.
+private fun HomeItem.songRows(): Int? =
+    itemsPerColumn
+        ?.takeIf { it > 1 && contents.isNotEmpty() && contents.all { song -> !song?.videoId.isNullOrEmpty() } }
+        ?.coerceAtMost(contents.size)
+
 // A card shelf of songs only that leads to no page of its own ("Your daily discover"). List shelves
-// (Quick picks, Heard in Shorts) carry itemsPerColumn and keep their own look; a shelf with a More
-// page (Listen again can be all songs) keeps its cards; videos draw as wide cards, so never match.
+// (songRows) carry itemsPerColumn and keep their own look; a shelf with a More
+// page (Listen again under a mood can be all songs) keeps its cards; videos draw as wide cards, so never match.
 private fun HomeItem.isSongCardShelf(): Boolean =
     itemsPerColumn == null &&
         moreEndpoint == null &&
@@ -1332,8 +1429,9 @@ private fun HomeItem.isSongCardShelf(): Boolean =
 
 @ExperimentalFoundationApi
 @Composable
-fun QuickPicks(
+fun SongRowsShelf(
     homeItem: HomeItem,
+    rows: Int,
     navController: NavController,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
@@ -1355,72 +1453,61 @@ fun QuickPicks(
         )
     }
 
+    val compact = getPlatform() == Platform.Android
     // Quick picks draws its own header, and its 8dp around the block and 5dp around the title are
     // gaps no other shelf has: on Android they stood it 8dp further off the shelf above than the rest.
-    val compact = getPlatform() == Platform.Android
+    val isQuickPicks = homeItem.title == stringResource(Res.string.quick_picks)
     Column(
         Modifier
-            .padding(vertical = if (compact) 0.dp else 8.dp)
+            .padding(vertical = if (compact || !isQuickPicks) 0.dp else 8.dp)
             .onGloballyPositioned { coordinates ->
                 with(density) {
                     widthDp = (coordinates.size.width).toDp()
                 }
             },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(Res.string.let_s_start_with_a_radio),
-                    style = typo().bodySmall,
-                )
-                Text(
-                    text = stringResource(Res.string.quick_picks),
-                    style = typo().headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = if (compact) 0.dp else 5.dp),
-                )
+        if (isQuickPicks) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(Res.string.let_s_start_with_a_radio),
+                        style = typo().bodySmall,
+                    )
+                    Text(
+                        text = stringResource(Res.string.quick_picks),
+                        style = typo().headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = if (compact) 0.dp else 5.dp),
+                    )
+                }
+                if (homeItem.playAllEndpoint != null) {
+                    SectionHeaderButton(
+                        text = stringResource(Res.string.play_all),
+                        onClick = { viewModel.playAll(homeItem) },
+                    )
+                }
             }
-            if (homeItem.playAllEndpoint != null) {
-                SectionHeaderButton(
-                    text = stringResource(Res.string.play_all),
-                    onClick = { viewModel.playAll(homeItem) },
-                )
-            }
+        } else {
+            HomeSectionHeader(data = homeItem, navController = navController, onPlayAll = { viewModel.playAll(homeItem) })
         }
         LazyHorizontalGrid(
-            rows = GridCells.Fixed(4),
-            // Four 64dp rows; 56dp on Android, where Home packs tighter (QuickPicksItem pads to match).
+            rows = GridCells.Fixed(rows),
+            // Rows of 64dp; 56dp on Android, where Home packs tighter (QuickPicksItem pads to match).
             modifier =
                 Modifier
-                    .height(if (compact) 224.dp else 256.dp)
+                    .height((if (compact) 56.dp else 64.dp) * rows)
                     .mouseDragScroll(lazyListState, snapperFlingBehavior),
             state = lazyListState,
             flingBehavior = snapperFlingBehavior,
         ) {
-            items(homeItem.contents, key = { it.hashCode() }) {
+            items(homeItem.contents) {
                 if (it != null) {
                     QuickPicksItem(
-                        onClick = {
-                            val firstQueue: Track = it.toTrack()
-                            viewModel.setQueueData(
-                                QueueData.Data(
-                                    listTracks = arrayListOf(firstQueue),
-                                    firstPlayedTrack = firstQueue,
-                                    playlistId = "RDAMVM${it.videoId}",
-                                    playlistName = "\"${it.title}\" Radio",
-                                    playlistType = PlaylistType.RADIO,
-                                    continuation = null,
-                                ),
-                            )
-                            viewModel.loadMediaItem(
-                                firstQueue,
-                                type = Config.SONG_CLICK,
-                            )
-                        },
+                        onClick = { it.playRadio(viewModel) },
                         onLongClick = {
                             track = it.toTrack()
                             bottomSheetShow = true

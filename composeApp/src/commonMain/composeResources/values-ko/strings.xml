@@ -143,7 +143,7 @@
     <string name="developer_blog">개발자 블로그</string>
     <string name="developer_blog_tagline">개발 노트, 튜토리얼 &amp; 비하인드 스토리를 읽어보세요</string>
     <string name="blog_promo_title">개발자의 새로운 소식</string>
-    <string name="blog_promo_message">AyushMuzic의 탄생 비화, 음악 기술 심층 분석, 엔지니어링 노트 등을 공유하는 Simpmusic 블로그를 ayushmuzic.org에 개설했습니다. 궁금하시면 읽어보세요 ✨️</string>
+    <string name="blog_promo_message">AyushMuzic의 탄생 비화, 음악 기술 심층 분석, 엔지니어링 노트 등을 공유하는 Simpmusic 블로그를 github.com/jaatayushh/ayushmuzic에 개설했습니다. 궁금하시면 읽어보세요 ✨️</string>
     <string name="visit_blog">블로그 방문하기</string>
     <string name="paypal">PayPal</string>
     <string name="title">제목</string>
@@ -322,8 +322,6 @@
     <string name="play_video_instead_of_audio_warning">계속하면 플레이어 캐시가 지워집니다. 계속합니까?</string>
     <string name="quality_video">동영상 품질</string>
     <string name="add_to_queue">대기열에 추가</string>
-    <string name="add_to_queue_disabled_radio">대기열에 추가 (라디오나 믹스를 재생할 때는 비활성)</string>
-    <string name="add_to_queue_disabled_endless">대기열에 추가 (무한 대기열을 켰을 때에는 비활성)</string>
     <string name="download_disabled_live">다운로드 (실시간 스트림에서는 비활성)</string>
     <string name="added_to_queue">대기열에 추가됨</string>
     <string name="new_release">최신 음악</string>
@@ -512,7 +510,6 @@
     <string name="lyrics_provider_lrc">LRCLIB에서 제공된 가사</string>
     <string name="sync_first">이 재생목록을 YouTube Music에 먼저 동기화</string>
     <string name="endless_queue">무한 대기열</string>
-    <string name="continue_playing">계속 재생</string>
     <string name="continue_playing_endless_subtitle">대기열이 끝나면 비슷한 음악을 자동으로 추가</string>
     <string name="do_not_show_again">다시 보지 않기</string>
     <string name="auto_check_for_update">업데이트 자동 확인</string>
@@ -559,7 +556,6 @@
     <string name="ai_api_key">내 AI API 키</string>
     <string name="invalid_api_key">잘못된 API 키</string>
     <string name="custom_ai_model_id">사용자 AI 모델 ID</string>
-    <string name="default_models">기본 모델은 "gemini-2.0-flash" 및 "gpt-4o"입니다</string>
     <string name="invalid">잘못됨</string>
     <string name="ai_model_id_required">이 제공자에는 필수입니다</string>
     <string name="default_model_kilo">기본 모델은 "kilo-auto/free"입니다</string>
@@ -803,7 +799,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">재생 목록 가져오기</string>
     <string name="import_playlists_from_other_apps">다른 앱에서 재생목록 가져오기</string>
-    <string name="import_data_intro">가져오기는 Spotify, Apple Music 또는 다른 YT Music 클라이언트 앱에서 변환한 재생목록을 불러오며, Spotify나 Apple Music 링크의 재생목록과 앨범도 포함됩니다.\n변환 도구: https://www.ayushmuzic.org/tools\nAyushMuzic에서는 자체 형식의 재생목록 파일만 가져올 수 있습니다</string>
+    <string name="import_data_intro">가져오기는 Spotify, Apple Music 또는 다른 YT Music 클라이언트 앱에서 변환한 재생목록을 불러오며, Spotify나 Apple Music 링크의 재생목록과 앨범도 포함됩니다.\n변환 도구: https://github.com/jaatayushh/ayushmuzic\nAyushMuzic에서는 자체 형식의 재생목록 파일만 가져올 수 있습니다</string>
     <string name="import_reading_file">파일 읽는중…</string>
     <string name="import_progress_matching">YouTube Music에서 곡 찾는 중: %2$d곡 중 %1$d곡</string>
     <string name="import_progress_songs">%2$d곡 중 %1$d곡</string>
@@ -811,7 +807,7 @@
     <string name="import_result_not_found">%1$d곡을 YouTube Music에서 찾지 못해 제외했습니다.</string>
     <string name="import_result_skipped">파일에 노래가 없어 %1$d개의 항목을 건너뛰었습니다.</string>
     <string name="import_failed">가져오기</string>
-    <string name="import_invalid_file">이 파일은 유효한 AyushMuzic 가져오기 파일이 아닙니다. 먼저 ayushmuzic.org에서 라이브러리를 변환하십시오.</string>
+    <string name="import_invalid_file">이 파일은 유효한 AyushMuzic 가져오기 파일이 아닙니다. 먼저 github.com/jaatayushh/ayushmuzic에서 라이브러리를 변환하십시오.</string>
     <string name="analytics">분석</string>
     <string name="select_all">전체선택</string>
     <string name="n_selected">선택됨</string>
@@ -1048,7 +1044,7 @@
     <string name="library_sync_logins_waiting">%1$s의 수락을 기다리는 중입니다. 컴퓨터에서 확인하십시오.</string>
     <string name="library_sync_logins_declined">%1$s이(가) 로그인 정보를 수락하지 않았습니다.</string>
     <string name="modified_build_title">비공식 앱</string>
-    <string name="modified_build_message">누군가 수정하거나 다시 패키징한 AyushMuzic의 비공식 사본을 사용하고 있습니다. 이는 사용할 수 없습니다. ayushmuzic.org에서 공식 버전을 다운로드하세요.</string>
+    <string name="modified_build_message">누군가 수정하거나 다시 패키징한 AyushMuzic의 비공식 사본을 사용하고 있습니다. 이는 사용할 수 없습니다. github.com/jaatayushh/ayushmuzic에서 공식 버전을 다운로드하세요.</string>
     <string name="taste_title">내 음악 취향은 무엇일까요?</string>
     <string name="taste_invite">AI가 최근 12개월의 재생 기록을 읽고 말해줘요.</string>
     <string name="taste_loading_title">음악 취향 읽는 중…</string>

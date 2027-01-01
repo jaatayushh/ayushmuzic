@@ -145,7 +145,7 @@
     <string name="developer_blog">Блог на разработчика</string>
     <string name="developer_blog_tagline">Бележки от разработката, ръководства &amp; задкулисие</string>
     <string name="blog_promo_title">Нещо ново от разработчика</string>
-    <string name="blog_promo_message">Току-що пуснах блога на AyushMuzic на ayushmuzic.org — разказвам историята зад AyushMuzic, пиша задълбочени статии за музикални технологии и инженерни бележки. Прочети го, ако ти е интересно ✨</string>
+    <string name="blog_promo_message">Току-що пуснах блога на AyushMuzic на github.com/jaatayushh/ayushmuzic — разказвам историята зад AyushMuzic, пиша задълбочени статии за музикални технологии и инженерни бележки. Прочети го, ако ти е интересно ✨</string>
     <string name="visit_blog">Към блога</string>
     <string name="paypal">PayPal</string>
     <string name="title">Заглавие</string>
@@ -325,8 +325,6 @@
     <string name="play_video_instead_of_audio_warning">Това действие ще изтрие кеша. Сигурни ли сте?</string>
     <string name="quality_video">Качество на видеото</string>
     <string name="add_to_queue">Добави в опашка</string>
-    <string name="add_to_queue_disabled_radio">Добави към опашката (изключено, докато върви радио или микс)</string>
-    <string name="add_to_queue_disabled_endless">Добави към опашката (изключено, когато безкрайната опашка е включена)</string>
     <string name="download_disabled_live">Изтегли (изключено за предавания на живо)</string>
     <string name="added_to_queue">Добавено в опашка</string>
     <string name="new_release">Ново издание</string>
@@ -515,7 +513,6 @@
     <string name="lyrics_provider_lrc">Текст от LRCLIB</string>
     <string name="sync_first">Синхронизирай плейлиста първо в YouTube Music</string>
     <string name="endless_queue">Безкрайна опашка</string>
-    <string name="continue_playing">Продължи възпроизвеждането</string>
     <string name="continue_playing_endless_subtitle">Автоматично добавя подобни песни, когато опашката свърши</string>
     <string name="do_not_show_again">Не показвай отново</string>
     <string name="auto_check_for_update">Автоматична проверка за актуализации</string>
@@ -562,7 +559,6 @@
     <string name="ai_api_key">Вашият AI (изкуствен интелект) API ключ</string>
     <string name="invalid_api_key">Невалиден API ключ</string>
     <string name="custom_ai_model_id">Персонализиран ID на ИИ модел</string>
-    <string name="default_models">Моделите по подразбиране са "gemini-2.0-flash" и "gpt-4o"</string>
     <string name="invalid">Невалидно</string>
     <string name="ai_model_id_required">Задължително за този доставчик</string>
     <string name="default_model_kilo">Моделът по подразбиране е "kilo-auto/free"</string>
@@ -806,7 +802,7 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Импортиране на плейлисти</string>
     <string name="import_playlists_from_other_apps">Импортирай плейлисти от друго приложение</string>
-    <string name="import_data_intro">Импортирането добавя плейлисти, преобразувани от Spotify, Apple Music или друго клиентско приложение за YT Music, включително плейлисти и албуми от връзка към Spotify или Apple Music.\nИнструмент за преобразуване: https://www.ayushmuzic.org/tools\nВ AyushMuzic могат да се импортират само файлове с плейлисти в нашия собствен формат</string>
+    <string name="import_data_intro">Импортирането добавя плейлисти, преобразувани от Spotify, Apple Music или друго клиентско приложение за YT Music, включително плейлисти и албуми от връзка към Spotify или Apple Music.\nИнструмент за преобразуване: https://github.com/jaatayushh/ayushmuzic\nВ AyushMuzic могат да се импортират само файлове с плейлисти в нашия собствен формат</string>
     <string name="import_reading_file">Четене на файла…</string>
     <string name="import_progress_matching">Търсене на песни в YouTube Music: %1$d от %2$d</string>
     <string name="import_progress_songs">%1$d от %2$d песни</string>
@@ -814,7 +810,7 @@
     <string name="import_result_not_found">%1$d песни не бяха намерени в YouTube Music и са пропуснати.</string>
     <string name="import_result_skipped">%1$d записа са пропуснати, защото песента им липсва във файла.</string>
     <string name="import_failed">Импортирането не успя</string>
-    <string name="import_invalid_file">Този файл не е валиден файл за импортиране в AyushMuzic. Първо преобразувай библиотеката си на ayushmuzic.org.</string>
+    <string name="import_invalid_file">Този файл не е валиден файл за импортиране в AyushMuzic. Първо преобразувай библиотеката си на github.com/jaatayushh/ayushmuzic.</string>
     <string name="analytics">Статистика</string>
     <string name="select_all">Избери всички</string>
     <string name="n_selected">%1$d избрани</string>
@@ -1052,7 +1048,7 @@
     <string name="library_sync_logins_waiting">Изчакване %1$s да приеме. Потвърди на компютъра.</string>
     <string name="library_sync_logins_declined">%1$s не прие входовете.</string>
     <string name="modified_build_title">Неофициално приложение</string>
-    <string name="modified_build_message">Използваш неофициално копие на AyushMuzic, променено или препакетирано от някой друг. То не може да се използва. Изтегли официалната версия от ayushmuzic.org.</string>
+    <string name="modified_build_message">Използваш неофициално копие на AyushMuzic, променено или препакетирано от някой друг. То не може да се използва. Изтегли официалната версия от github.com/jaatayushh/ayushmuzic.</string>
     <string name="taste_title">Какъв е музикалният ти вкус?</string>
     <string name="taste_invite">Нека ИИ прочете слушането ти за последните 12 месеца и ти каже.</string>
     <string name="taste_loading_title">Разчитане на музикалния ти вкус…</string>

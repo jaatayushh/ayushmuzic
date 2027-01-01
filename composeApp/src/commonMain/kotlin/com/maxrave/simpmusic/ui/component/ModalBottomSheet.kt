@@ -1,9 +1,28 @@
+/*
+ * SimpMusic - https://github.com/maxrave-dev/SimpMusic
+ * Copyright (C) 2023-present maxrave-dev and contributors
+ *
+ * Licensed under the GNU General Public License v3.0 with additional terms
+ * under section 7 (see the LICENSE file). In short:
+ * - Do not use this code in closed-source or non-GPL software. Any software
+ *   that includes it and is distributed must be released, with its full
+ *   source code, under the GPL v3.
+ * - Keep this notice intact and show "Based on SimpMusic by maxrave-dev"
+ *   in the app's About or Credits screen.
+ * - Give modified versions a different name, application ID and icon, and do
+ *   not use the SimpMusic name or logo.
+ * - Do not use this code to train, fine-tune or evaluate AI models.
+ *
+ * Violations will be reported, including DMCA takedown notices to the
+ * hosting service or app store.
+ */
+
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.tips.FeatureTip
+import com.maxrave.simpmusic.ui.tips.TipLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -11,8 +30,6 @@ import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,8 +60,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,15 +87,23 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import simpmusic.composeapp.generated.resources.lyrics_contributed_by
+import simpmusic.composeapp.generated.resources.share_as_image
+import com.maxrave.simpmusic.ui.icon.Photo
+import com.maxrave.simpmusic.ui.component.share.ShareItemSheet
+import com.maxrave.simpmusic.ui.component.share.ShareCardItem
+import simpmusic.composeapp.generated.resources.looking_up
+import simpmusic.composeapp.generated.resources.genres
+import kotlinx.coroutines.flow.flowOf
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -90,10 +113,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -102,7 +125,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
@@ -135,33 +157,33 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.maxrave.data.io.readLocalImageBytes
 import com.maxrave.domain.data.entities.DownloadState
-import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.entities.WatchItemKind
+import com.maxrave.domain.data.model.watch.WatchPick
 import com.maxrave.domain.utils.isEndlessQueueId
-import com.maxrave.domain.utils.toSongEntity
+import com.maxrave.simpmusic.viewModel.toWatchChoice
+import com.maxrave.domain.data.model.mediaService.QueueSource
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.download.DownloadProgress
+import com.maxrave.domain.data.model.home.SpeedDialKind
+import com.maxrave.domain.data.model.home.SpeedDialPin
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.manager.DataStoreManager
-import com.maxrave.domain.mediaservice.handler.AddToQueueBlock
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.PlaylistType
-import com.maxrave.domain.mediaservice.handler.QueueData
-import com.maxrave.domain.mediaservice.handler.addToQueueBlock
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.utils.FilterState
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.toListName
-import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.copyToClipboard
 import com.maxrave.simpmusic.expect.shareUrl
 import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
 import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
-import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
+import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.expect.ui.persistPickedImage
 import com.maxrave.simpmusic.expect.ui.photoPickerResult
 import com.maxrave.simpmusic.expect.ui.rememberDisplayCornerRadius
@@ -218,9 +240,8 @@ import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetUIEvent
 import com.maxrave.simpmusic.viewModel.NowPlayingBottomSheetViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
+import com.maxrave.simpmusic.ui.component.queue.isRecommendedQueueRow
 import com.maxrave.simpmusic.viewModel.SleepTimerChoice
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -237,8 +258,6 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.add_lyrics
 import simpmusic.composeapp.generated.resources.add_to_a_playlist
 import simpmusic.composeapp.generated.resources.add_to_queue
-import simpmusic.composeapp.generated.resources.add_to_queue_disabled_endless
-import simpmusic.composeapp.generated.resources.add_to_queue_disabled_radio
 import simpmusic.composeapp.generated.resources.album
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.baseline_favorite_24
@@ -268,7 +287,6 @@ import simpmusic.composeapp.generated.resources.downloading_audio
 import simpmusic.composeapp.generated.resources.downloading_video
 import simpmusic.composeapp.generated.resources.edit_thumbnail
 import simpmusic.composeapp.generated.resources.edit_title
-import simpmusic.composeapp.generated.resources.endless_queue
 import simpmusic.composeapp.generated.resources.error_occurred
 import simpmusic.composeapp.generated.resources.extract_source
 import simpmusic.composeapp.generated.resources.find_other_lyrics
@@ -292,7 +310,6 @@ import simpmusic.composeapp.generated.resources.no_album
 import simpmusic.composeapp.generated.resources.no_description
 import simpmusic.composeapp.generated.resources.no_playlist_found
 import simpmusic.composeapp.generated.resources.no_results_found
-import simpmusic.composeapp.generated.resources.now_playing
 import simpmusic.composeapp.generated.resources.now_playing_upper
 import simpmusic.composeapp.generated.resources.ok
 import simpmusic.composeapp.generated.resources.pitch
@@ -357,10 +374,13 @@ private const val SONGS_PRESET = Int.MAX_VALUE - 2
 private const val MIN_SLEEP_SONGS = 2
 private const val MAX_SLEEP_SONGS = 99
 
+@OptIn(ExperimentalLayoutApi::class)
 @ExperimentalMaterial3Api
 @Composable
 fun InfoPlayerBottomSheet(
     onDismiss: () -> Unit,
+    // Opens the radio of a tapped genre chip; the host closes itself the way its other sheets do.
+    onOpenGenreRadio: (String) -> Unit = {},
     sharedViewModel: SharedViewModel = koinInject(),
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -669,6 +689,52 @@ fun InfoPlayerBottomSheet(
                         maxLines = 1,
                         textAlign = TextAlign.Center,
                     )
+                    // Genres (database 34): YouTube's genre chips for the song. Asked now when the row
+                    // has none, even with local tracking off, since the user opened this sheet.
+                    val genreVideoId = songEntity?.videoId
+                    val songGenres by remember(genreVideoId) {
+                        genreVideoId?.let { sharedViewModel.songGenres(it) } ?: flowOf(null)
+                    }.collectAsState(null)
+                    var lookingUpGenres by remember(genreVideoId) { mutableStateOf(genreVideoId != null) }
+                    LaunchedEffect(genreVideoId) {
+                        if (genreVideoId != null) sharedViewModel.lookUpGenres(genreVideoId)
+                        lookingUpGenres = false
+                    }
+                    Text(
+                        text = stringResource(Res.string.genres),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                        textAlign = TextAlign.Center,
+                        style = typo().labelMedium,
+                        color = rememberSurfaceDarkColors().content,
+                    )
+                    val shownGenres = songGenres
+                    if (!shownGenres.isNullOrEmpty()) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            shownGenres.forEach { genre ->
+                                Chip(text = genre.label, compact = true) {
+                                    sharedViewModel.genreRadioId(genre)?.let(onOpenGenreRadio)
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text =
+                                stringResource(
+                                    if (shownGenres == null && lookingUpGenres) Res.string.looking_up else Res.string.unknown,
+                                ),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                            style = typo().bodyMedium,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     Text(
                         text = stringResource(Res.string.itag),
                         modifier =
@@ -871,6 +937,35 @@ fun InfoPlayerBottomSheet(
                         textAlign = TextAlign.Center,
                     )
 
+                    // Only lyrics that come from SimpMusic Lyrics under a name have one.
+                    screenDataState.lyricsData?.lyrics?.contributor?.let { contributor ->
+                        Text(
+                            text = stringResource(Res.string.lyrics_contributed_by),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 10.dp),
+                            textAlign = TextAlign.Center,
+                            style = typo().labelMedium,
+                            color = rememberSurfaceDarkColors().content,
+                        )
+                        Text(
+                            text = contributor,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentHeight(align = Alignment.CenterVertically)
+                                    .titleMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        animationMode = MarqueeAnimationMode.Immediately,
+                                    ).focusable()
+                                    .padding(horizontal = 10.dp),
+                            style = typo().bodyMedium,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+
                     Text(
                         text = stringResource(Res.string.plays),
                         modifier =
@@ -1002,349 +1097,6 @@ fun InfoPlayerBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalCoroutinesApi::class, ExperimentalCoroutinesApi::class, ExperimentalFoundationApi::class)
-@Composable
-fun QueueBottomSheet(
-    onDismiss: () -> Unit,
-    navController: NavController,
-    /** Closes whatever screen hosts this sheet, before a row's sheet opens an artist or album page. */
-    onNavigateToOtherScreen: () -> Unit,
-    sharedViewModel: SharedViewModel = koinInject(),
-    musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
-    dataStoreManager: DataStoreManager = koinInject(),
-) {
-    val coroutineScope = rememberCoroutineScope()
-    val localDensity = LocalDensity.current
-    val windowInsets = WindowInsets.systemBars
-    val sheetState =
-        rememberModalBottomSheetState(
-            skipPartiallyExpanded = true,
-        )
-    val lazyListState = rememberLazyListState()
-    val dragDropState =
-        rememberDragDropState(lazyListState) { from, to ->
-            coroutineScope.launch {
-                musicServiceHandler.swap(from, to)
-            }
-        }
-    var overscrollJob by remember { mutableStateOf<Job?>(null) }
-    // The row whose ⋯ was tapped, as its queue position and the track that was there.
-    var moreFor by remember { mutableStateOf<Pair<Int, Track>?>(null) }
-    val screenDataState by sharedViewModel.nowPlayingScreenData.collectAsStateWithLifecycle()
-    val songEntity by sharedViewModel.nowPlayingState.map { it?.songEntity }.collectAsState(null)
-    val queueData by musicServiceHandler.queueData.collectAsStateWithLifecycle()
-    val queue by remember {
-        derivedStateOf {
-            queueData?.data?.listTracks ?: emptyList()
-        }
-    }
-    val loadMoreState by remember {
-        derivedStateOf {
-            queueData?.queueState ?: QueueData.StateSource.STATE_CREATED
-        }
-    }
-    val endlessQueueEnable by dataStoreManager.endlessQueue.map { it == DataStoreManager.TRUE }.collectAsState(false)
-
-    val shouldLoadMore =
-        remember {
-            derivedStateOf {
-                val layoutInfo = lazyListState.layoutInfo
-                val lastVisibleItem =
-                    layoutInfo.visibleItemsInfo.lastOrNull()
-                        ?: return@derivedStateOf true
-
-                lastVisibleItem.index >= layoutInfo.totalItemsCount - 3 && layoutInfo.totalItemsCount > 0
-            }
-        }
-
-    // Convert the state into a cold flow and collect
-    LaunchedEffect(shouldLoadMore) {
-        snapshotFlow { shouldLoadMore.value }
-            .collect {
-                // if should load more, then invoke loadMore
-                if (it && loadMoreState == QueueData.StateSource.STATE_INITIALIZED) musicServiceHandler.loadMore()
-            }
-    }
-
-    DisposableEffect(Unit) {
-        val currentSongIndex = musicServiceHandler.currentOrderIndex().takeIf { i -> i > -1 } ?: 0
-        Logger.d("QueueBottomSheet", "currentSongIndex: $currentSongIndex")
-        coroutineScope.launch {
-            lazyListState.requestScrollToItem(currentSongIndex)
-        }
-        onDispose { }
-    }
-
-    val showQueueItemBottomSheet: (Int) -> Unit = { index ->
-        moreFor = queue.getOrNull(index)?.let { index to it }
-    }
-
-    // Composed before the queue's own sheet but entered later, on a tap, so it attaches on top.
-    moreFor?.let { (index, track) ->
-        NowPlayingBottomSheet(
-            onDismiss = { moreFor = null },
-            navController = navController,
-            song = track.toSongEntity(),
-            queuePosition = QueuePosition(index, track.videoId),
-            onNavigateToOtherScreen = onNavigateToOtherScreen,
-        )
-    }
-
-    SheetTheme {
-        ModalBottomSheet(
-            onDismissRequest = {
-                onDismiss()
-            },
-            containerColor = rememberSurfaceDarkColors().container,
-            contentColor = Color.Transparent,
-            dragHandle = {},
-            scrimColor = Color.Black.copy(alpha = .5f),
-            sheetState = sheetState,
-            modifier = Modifier.fillMaxHeight(),
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            shape = RectangleShape,
-        ) {
-            Card(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(),
-                shape = RectangleShape,
-                colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().container),
-            ) {
-                Column(
-                    modifier =
-                        Modifier.padding(
-                            top =
-                                with(localDensity) {
-                                    windowInsets.getTop(localDensity).toDp()
-                                },
-                        ),
-                ) {
-                    TopAppBar(
-                        windowInsets = WindowInsets(0, 0, 0, 0),
-                        colors =
-                            TopAppBarDefaults.topAppBarColors().copy(
-                                containerColor = Color.Transparent,
-                            ),
-                        title = {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.now_playing_upper),
-                                    style = typo().bodyMedium,
-                                    color = rememberSurfaceDarkColors().content,
-                                )
-                                Text(
-                                    text = screenDataState.playlistName,
-                                    style = typo().labelMedium,
-                                    color = rememberSurfaceDarkColors().content,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .wrapContentHeight(align = Alignment.CenterVertically)
-                                            .titleMarquee(
-                                                iterations = Int.MAX_VALUE,
-                                                animationMode = MarqueeAnimationMode.Immediately,
-                                            ).focusable(),
-                                )
-                            }
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = {
-                                coroutineScope.launch {
-                                    sheetState.hide()
-                                    onDismiss()
-                                }
-                            }) {
-                                Icon(
-                                    imageVector = SimpIcons.KeyboardArrowDown,
-                                    contentDescription = "",
-                                    tint = rememberSurfaceDarkColors().content,
-                                )
-                            }
-                        },
-                        actions = {
-                            Box(
-                                modifier = Modifier.size(32.dp),
-                            )
-                        },
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Text(
-                        text = stringResource(Res.string.now_playing),
-                        style = typo().titleMedium,
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                    )
-                    SongFullWidthItems(
-                        songEntity = songEntity,
-                        isPlaying = false,
-                        onAddToQueue = null,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp),
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(Res.string.queue),
-                            style = typo().titleMedium,
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = 20.dp)
-                                    .weight(1f),
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(Res.string.endless_queue),
-                                style = typo().bodySmall,
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            )
-                            Switch(
-                                checked = endlessQueueEnable,
-                                onCheckedChange = {
-                                    coroutineScope.launch {
-                                        dataStoreManager.setEndlessQueue(it)
-                                    }
-                                },
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    val queueRowKeys =
-                        remember(queue) {
-                            val seen = HashMap<String, Int>(queue.size)
-                            queue.map { track ->
-                                val occurrence = seen.getOrElse(track.videoId) { 0 }
-                                seen[track.videoId] = occurrence + 1
-                                "${track.videoId}#$occurrence"
-                            }
-                        }
-                    // Wraps the list so the Desktop scrollbar can lie over its right edge; sized by the list alone.
-                    Box {
-                        LazyColumn(
-                            horizontalAlignment = Alignment.Start,
-                            state = lazyListState,
-                            modifier =
-                                Modifier
-                                    .pointerInput(Unit) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDrag = { change, offset ->
-                                                Logger.d("QueueBottomSheet", "onDrag $offset")
-                                                change.consume()
-                                                dragDropState.onDrag(offset = offset)
-
-                                                if (overscrollJob?.isActive == true) {
-                                                    return@detectDragGesturesAfterLongPress
-                                                }
-
-                                                dragDropState
-                                                    .checkForOverScroll()
-                                                    .takeIf { it != 0f }
-                                                    ?.let {
-                                                        overscrollJob =
-                                                            coroutineScope.launch {
-                                                                dragDropState.state.animateScrollBy(
-                                                                    it * 1.3f,
-                                                                    tween(easing = FastOutLinearInEasing),
-                                                                )
-                                                            }
-                                                    }
-                                                    ?: run { overscrollJob?.cancel() }
-                                            },
-                                            onDragStart = { offset ->
-                                                Logger.d("QueueBottomSheet", "onDragStart $offset")
-                                                dragDropState.onDragStart(offset)
-                                            },
-                                            onDragEnd = {
-                                                Logger.d("QueueBottomSheet", "onDragEnd")
-                                                dragDropState.onDragInterrupted(true)
-                                                overscrollJob?.cancel()
-                                            },
-                                            onDragCancel = {
-                                                Logger.d("QueueBottomSheet", "onDragCancel")
-                                                dragDropState.onDragInterrupted()
-                                                overscrollJob?.cancel()
-                                            },
-                                        )
-                                    },
-                        ) {
-                            itemsIndexed(
-                                queue,
-                                // Keyed by the track, NOT by its position: a radio queue drops played
-                                // tracks off the front, and a position-based key changes for every row
-                                // when that happens, so the list loses its scroll anchor and jumps under
-                                // the user. The occurrence number keeps the key unique when a radio
-                                // repeats a song.
-                                key = { i, t -> queueRowKeys.getOrElse(i) { t.videoId } },
-                            ) { index, track ->
-                                if (index != -1) {
-                                    DraggableItem(
-                                        dragDropState = dragDropState,
-                                        index = index,
-                                        modifier = Modifier,
-                                    ) { _ ->
-                                        SongFullWidthItems(
-                                            track = track,
-                                            isPlaying = track.videoId == songEntity?.videoId,
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth(),
-                                            onClickListener = { videoId ->
-                                                if (videoId == track.videoId) {
-                                                    musicServiceHandler.playMediaItemInMediaSource(index)
-                                                }
-                                            },
-                                            onMoreClickListener = {
-                                                showQueueItemBottomSheet(index)
-                                            },
-                                            onAddToQueue = {
-                                                sharedViewModel.addListToQueue(
-                                                    arrayListOf(track),
-                                                )
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                            item {
-                                if (loadMoreState == QueueData.StateSource.STATE_INITIALIZING) {
-                                    CenterLoadingBox(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(80.dp),
-                                    )
-                                }
-                            }
-                            item {
-                                EndOfPage()
-                            }
-                        }
-                        VerticalScrollBar(
-                            scrollState = lazyListState,
-                            modifier = Modifier.matchParentSize(),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** A queue row a song sheet was opened from: its position, and the track that sat there then. */
-data class QueuePosition(
-    val index: Int,
-    val videoId: String,
-)
-
 /** What the YouTube Dislike action in the song sheet shows. */
 enum class YouTubeDislikeState {
     DISLIKE,
@@ -1352,55 +1104,46 @@ enum class YouTubeDislikeState {
     DISLIKED,
 }
 
-/**
- * The rows only a queue track has: move it up, down or to play next, or take it out of the queue.
- *
- * They act by POSITION, and a radio trims its played history off the front while the sheet can be
- * open, which moves every row. If the track is no longer at its position they do nothing rather
- * than move or delete whatever slid into its place.
- */
 @Composable
 private fun QueueItemActions(
-    position: QueuePosition,
+    rowId: Long,
     onDone: () -> Unit,
-    musicServiceHandler: MediaPlayerHandler = koinInject<MediaPlayerHandler>(),
+    musicServiceHandler: MediaPlayerHandler = koinInject(),
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val index = position.index
-    val queueSize =
-        musicServiceHandler.queueData.value
-            ?.data
-            ?.listTracks
-            ?.size ?: 0
-    val current = musicServiceHandler.currentOrderIndex()
-    val act: (suspend () -> Unit) -> Unit = { action ->
-        val stillThere =
-            musicServiceHandler.queueData.value
-                ?.data
-                ?.listTracks
-                ?.getOrNull(index)
-                ?.videoId == position.videoId
-        if (stillThere) coroutineScope.launch { action() }
+    val scope = rememberCoroutineScope()
+    val queue by musicServiceHandler.queueData.collectAsState()
+    val data = queue?.data ?: return
+    val current = data.playingIndex
+    if (current < 0 || rowId == 0L) return
+    val rows = data.listTracks
+    val index = rows.indexOfFirst { it.rowId == rowId }
+    if (index <= current) return
+    val recommended = rows[index].isRecommendedQueueRow()
+    val previous = rows[index - 1]
+    val next = rows.getOrNull(index + 1)
+
+    fun act(action: suspend () -> Unit) {
+        scope.launch { action() }
         onDone()
     }
-    if (index > 0) {
+
+    if (index > current + 1 && previous.isRecommendedQueueRow() == recommended) {
         ActionButton(icon = SimpIcons.KeyboardDoubleArrowUp, text = Res.string.move_up) {
-            act { musicServiceHandler.moveItemUp(index) }
+            act { musicServiceHandler.moveQueueRow(rowId, rows[index - 2].rowId) }
         }
     }
-    if (index < queueSize - 1) {
+    if (next != null && next.isRecommendedQueueRow() == recommended) {
         ActionButton(icon = SimpIcons.KeyboardDoubleArrowDown, text = Res.string.move_down) {
-            act { musicServiceHandler.moveItemDown(index) }
+            act { musicServiceHandler.moveQueueRow(rowId, next.rowId) }
         }
     }
-    // Hidden on the playing track and on the one already next: there is nowhere to move them.
-    if (current >= 0 && index != current && index != current + 1) {
+    if (index != current + 1 || rows[index].queueSource != QueueSource.QUEUED) {
         ActionButton(icon = SimpIcons.SkipNext, text = Res.string.move_to_play_next) {
-            act { musicServiceHandler.moveItemToPlayNext(index) }
+            act { musicServiceHandler.moveQueueRowsUp(setOf(rowId)) }
         }
     }
     ActionButton(icon = SimpIcons.Delete, text = Res.string.delete_from_queue) {
-        act { musicServiceHandler.removeMediaItem(index) }
+        act { musicServiceHandler.removeFromQueue(setOf(rowId)) }
     }
 }
 
@@ -1425,7 +1168,7 @@ fun NowPlayingBottomSheet(
     /** Set while lyrics are on screen: adds Delete lyrics in the same place, behind a confirm. */
     onDeleteLyrics: (() -> Unit)? = null,
     /** Set when opened from a queue row: adds that row's move and delete actions at the top. */
-    queuePosition: QueuePosition? = null,
+    queueRowId: Long? = null,
     /**
      * The now-playing track's YouTube dislike state, set only by the Now Playing screen (where the
      * rating is fetched) and only while signed in to YouTube; null hides the Dislike action.
@@ -1453,6 +1196,7 @@ fun NowPlayingBottomSheet(
     var artist by remember { mutableStateOf(false) }
     var lyricsSources by remember { mutableStateOf(false) }
     var block by remember { mutableStateOf(false) }
+    var shareImage by remember { mutableStateOf(false) }
     var sleepTimer by remember { mutableStateOf(false) }
     var sleepTimerWarning by remember { mutableStateOf(false) }
     // The delete the row was tapped for, kept while its confirm is open: it names the lyrics shown then.
@@ -1522,33 +1266,10 @@ fun NowPlayingBottomSheet(
     }
 
     if (sleepTimerWarning) {
-        SheetTheme {
-            AlertDialog(
-                containerColor = rememberSurfaceDarkColors().container,
-                onDismissRequest = { sleepTimerWarning = false },
-                confirmButton = {
-                    TextButton(onClick = {
-                        sleepTimerWarning = false
-                        viewModel.onUIEvent(
-                            NowPlayingBottomSheetUIEvent.SetSleepTimer(choice = null),
-                        )
-                    }) {
-                        Text(text = stringResource(Res.string.yes), style = typo().labelSmall)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { sleepTimerWarning = false }) {
-                        Text(text = stringResource(Res.string.cancel), style = typo().labelSmall)
-                    }
-                },
-                title = {
-                    Text(text = stringResource(Res.string.warning), style = typo().labelSmall)
-                },
-                text = {
-                    Text(text = stringResource(Res.string.sleep_timer_warning), style = typo().bodyMedium)
-                },
-            )
-        }
+        SleepTimerWarning(
+            onStop = { viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.SetSleepTimer(choice = null)) },
+            onDismiss = { sleepTimerWarning = false },
+        )
     }
 
     pendingDeleteLyrics?.let { delete ->
@@ -1627,8 +1348,8 @@ fun NowPlayingBottomSheet(
                                 .toListName()
                                 .connectArtists(),
                     )
-                    if (queuePosition != null) {
-                        QueueItemActions(position = queuePosition, onDone = hideModalBottomSheet)
+                    if (queueRowId != null) {
+                        QueueItemActions(rowId = queueRowId, onDone = hideModalBottomSheet)
                     }
                     Crossfade(targetState = onDelete != null) {
                         if (it) {
@@ -1731,19 +1452,22 @@ fun NowPlayingBottomSheet(
                         viewModel.resetPlaylists()
                         addToAPlaylist = true
                     }
+                    PinToSpeedDialAction(
+                        uiState.songUIState
+                            .takeIf { it.videoId.isNotEmpty() }
+                            ?.let { SpeedDialPin(SpeedDialKind.SONG, it.videoId, it.title, it.listArtists, it.thumbnails) },
+                    )
                     // A queue row is already in the queue: its own rows above move it instead.
-                    if (queuePosition == null) {
+                    if (queueRowId == null) {
                         ActionButton(
                             icon = SimpIcons.PlayCircle,
                             text = Res.string.play_next,
                         ) {
                             viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.PlayNext)
                         }
-                        val addToQueueBlock = rememberAddToQueueBlock()
                         ActionButton(
                             icon = SimpIcons.QueueMusic,
-                            text = addToQueueBlock.addToQueueLabel(),
-                            enable = addToQueueBlock == null,
+                            text = rememberAddToQueueLabel(),
                         ) {
                             viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToQueue)
                         }
@@ -1806,12 +1530,14 @@ fun NowPlayingBottomSheet(
                     }
                     // No lyrics are fetched for a live broadcast, so there is nothing to pick for one.
                     if (onFindLyrics != null && !uiState.songUIState.isLive) {
-                        ActionButton(
-                            icon = SimpIcons.Search,
-                            text = Res.string.find_other_lyrics,
-                        ) {
-                            hideModalBottomSheet()
-                            onFindLyrics()
+                        FeatureTip("menu_find_lyrics") {
+                            ActionButton(
+                                icon = SimpIcons.Search,
+                                text = Res.string.find_other_lyrics,
+                            ) {
+                                hideModalBottomSheet()
+                                onFindLyrics()
+                            }
                         }
                     }
                     if (onAddLyrics != null) {
@@ -1859,11 +1585,13 @@ fun NowPlayingBottomSheet(
                                         sleepTimerWarning = true
                                     }
                                 } else {
-                                    ActionButton(
-                                        icon = SimpIcons.AccessAlarm,
-                                        text = Res.string.sleep_timer_off,
-                                    ) {
-                                        sleepTimer = true
+                                    FeatureTip("menu_sleep_timer") {
+                                        ActionButton(
+                                            icon = SimpIcons.AccessAlarm,
+                                            text = Res.string.sleep_timer_off,
+                                        ) {
+                                            sleepTimer = true
+                                        }
                                     }
                                 }
                             }
@@ -1885,55 +1613,63 @@ fun NowPlayingBottomSheet(
                             }
                         }
                     }
-                    ActionButton(
-                        icon = SimpIcons.Block,
-                        text = Res.string.block_song_or_artist,
-                    ) {
-                        block = true
+                    FeatureTip("menu_block") {
+                        ActionButton(
+                            icon = SimpIcons.Block,
+                            text = Res.string.block_song_or_artist,
+                        ) {
+                            block = true
+                        }
                     }
+                    DownloadToWatchAction(
+                        uiState.songUIState
+                            .takeIf { it.videoId.isNotEmpty() && !it.isLive }
+                            ?.let { WatchPick(WatchItemKind.SONGS, "", it.title, thumbnail = it.thumbnails, tracks = listOf(it.videoId)) },
+                    )
                     ActionButton(
                         icon = SimpIcons.Share,
                         text = Res.string.share,
                     ) {
                         viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
                     }
+                    FeatureTip("menu_share_image") {
+                        ActionButton(
+                            icon = SimpIcons.Photo,
+                            text = Res.string.share_as_image,
+                        ) {
+                            shareImage = true
+                        }
+                    }
                     EndOfModalBottomSheet()
                 }
             }
         }
     }
-}
 
-/**
- * Why Add to queue is unavailable for the queue playing now, or null when it is not; see
- * [addToQueueBlock]. Each sheet reads it itself, so every Add to queue button follows the same rule
- * without its screen having to pass anything in.
- */
-@Composable
-fun rememberAddToQueueBlock(): AddToQueueBlock? {
-    val handler = koinInject<MediaPlayerHandler>()
-    val dataStoreManager = koinInject<DataStoreManager>()
-    val queueData by handler.queueData.collectAsState()
-    val endlessQueueFlow =
-        remember(dataStoreManager) {
-            dataStoreManager.endlessQueue.map { it == DataStoreManager.TRUE }
-        }
-    val endlessQueue by endlessQueueFlow.collectAsState(false)
-    return queueData.addToQueueBlock(endlessQueue)
-}
-
-/**
- * The Add to queue label, with the reason in brackets while it is blocked. With nothing queued it
- * reads "Create a new queue and add to play", since adding there starts a new queue and plays it (#2596).
- */
-@Composable
-fun AddToQueueBlock?.addToQueueLabel(): StringResource {
-    val queueData by koinInject<MediaPlayerHandler>().queueData.collectAsState()
-    return when (this) {
-        null -> if (queueData?.data?.listTracks.isNullOrEmpty()) Res.string.create_new_queue_and_play else Res.string.add_to_queue
-        AddToQueueBlock.RADIO -> Res.string.add_to_queue_disabled_radio
-        AddToQueueBlock.ENDLESS_QUEUE -> Res.string.add_to_queue_disabled_endless
+    // Declared after the menu so it attaches last and stays on top, even when both re-enter
+    // composition in one pass (a rotation). Closing it closes the menu too.
+    if (shareImage) {
+        val song = uiState.songUIState
+        ShareItemSheet(
+            item =
+                ShareCardItem(
+                    title = song.title,
+                    subtitle = song.listArtists.joinToString(", ") { it.name },
+                    artworkUrl = song.thumbnails,
+                ),
+            onDismiss = {
+                shareImage = false
+                hideModalBottomSheet()
+            },
+        )
     }
+}
+
+/** Uses the start-and-play label when there is no queue to append to. */
+@Composable
+fun rememberAddToQueueLabel(): StringResource {
+    val queueData by koinInject<MediaPlayerHandler>().queueData.collectAsState()
+    return if (queueData?.data?.listTracks.isNullOrEmpty()) Res.string.create_new_queue_and_play else Res.string.add_to_queue
 }
 
 /**
@@ -1946,8 +1682,7 @@ fun AddToQueueBlock?.addToQueueLabel(): StringResource {
  * glass itself is iOS 27's (WWDC26): it diffuses busy content
  * more, has a darkened edge and a brighter rim. The scrim behind the sheet stays, as Apple pairs
  * glass with a dimming layer for a modal task. With glass off, or where no screen provides
- * [LocalAppBackdrop], it is the flat card the sheet always had. Full-screen sheets (Info, Queue)
- * do not use it.
+ * [LocalAppBackdrop], it is the flat card the sheet always had.
  *
  * Its content runs in [SheetTheme], so a sheet follows the app theme even over a forced-dark screen.
  */
@@ -1965,6 +1700,8 @@ fun SheetSurface(
     flatShape: Shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) = SheetTheme {
+    // A sheet is a tooltip layer of its own: tips inside it show over the page, and the page's wait.
+    val tipped: @Composable ColumnScope.() -> Unit = { TipLayer { content() } }
     val color = containerColor.takeOrElse { rememberSurfaceDarkColors().container }
     val backdrop = LocalAppBackdrop.current
     if (!LocalLiquidGlassEnabled.current || backdrop == null) {
@@ -1972,7 +1709,7 @@ fun SheetSurface(
             modifier = modifier,
             shape = flatShape,
             colors = CardDefaults.cardColors().copy(containerColor = color),
-            content = content,
+            content = tipped,
         )
         return@SheetTheme
     }
@@ -1981,14 +1718,7 @@ fun SheetSurface(
     // A light sheet over a forced-dark screen samples a near-black page; at the usual tint it came out
     // mid grey (#726d6e, secondary text at 1.8:1). This tint lifts it to #c6c4c4 (5.4:1).
     val lightOverDark = !darkGlass && LocalSheetOverDarkScreen.current
-    // What sits behind the sheet on screen is the page under the sheet's dimming layer, so the glass
-    // samples that: the recorded page with the same scrim drawn over it. Sampling the bare page made
-    // the sheet glow brighter than everything around it.
-    val dimmedBackdrop =
-        rememberDrawnBackdrop(backdrop) { drawPage ->
-            drawPage()
-            drawRect(SheetScrim)
-        }
+    val dimmedBackdrop = rememberDimmedBackdrop(backdrop)
     // 0 while the sheet floats, 1 once it fills the window, judged by the sheet's own measured height
     // against the app window's.
     val density = LocalDensity.current
@@ -2055,8 +1785,45 @@ fun SheetSurface(
         shape = shape,
         // The sheet's own colour fades in over the glass as it fills the window.
         colors = CardDefaults.cardColors().copy(containerColor = color.copy(alpha = fullHeight)),
-        content = content,
+        content = tipped,
     )
+}
+
+/**
+ * What sits behind a sheet on screen is the page under the sheet's dimming layer, so its glass samples
+ * that: the recorded page with the same scrim drawn over it. Sampling the bare page made the sheet
+ * glow brighter than everything around it.
+ */
+@Composable
+private fun rememberDimmedBackdrop(backdrop: PlatformBackdrop) =
+    rememberDrawnBackdrop(backdrop) { drawPage ->
+        drawPage()
+        drawRect(SheetScrim)
+    }
+
+/** Whether the sheet this is asked in is glass, and with it what floats on it. */
+internal val isSheetGlass: Boolean
+    @Composable get() = LocalLiquidGlassEnabled.current && LocalAppBackdrop.current != null
+
+/** A control on a sheet: a pane of glass on a glass one, [flat] on the flat card. */
+@Composable
+internal fun Modifier.sheetControl(
+    shape: Shape,
+    flat: Color,
+    isInteractive: Boolean = true,
+): Modifier {
+    val backdrop = LocalAppBackdrop.current
+    if (!isSheetGlass || backdrop == null) return clip(shape).background(flat)
+    val interaction = rememberGlassInteraction()
+    return drawInteractiveGlass(
+        isDark = LocalIsDarkTheme.current,
+        backdrop = rememberDimmedBackdrop(backdrop),
+        layer = null,
+        luminance = { 0.5f },
+        shape = shape,
+        interaction = interaction.takeIf { isInteractive },
+        highlight = Highlight(width = 1.dp),
+    ).clip(shape)
 }
 
 private val SheetInset = 8.dp
@@ -2168,6 +1935,7 @@ fun ActionButton(
     textColor: Color? = null,
     iconColor: Color = Color.Unspecified,
     enable: Boolean = true,
+    iconRotation: Float = 0f,
     onClick: () -> Unit,
 ) {
     val c = rememberSurfaceDarkColors()
@@ -2191,7 +1959,8 @@ fun ActionButton(
                 modifier =
                     Modifier
                         .wrapContentSize(Alignment.Center)
-                        .padding(12.dp),
+                        .padding(12.dp)
+                        .rotate(iconRotation),
                 colorFilter =
                     if (enable) {
                         ColorFilter.tint(resolvedIconColor)
@@ -2494,6 +2263,37 @@ private fun RowScope.SleepOptionButton(
     }
 }
 
+/** Asks before stopping the sleep timer that is running. */
+@Composable
+internal fun SleepTimerWarning(
+    onStop: () -> Unit,
+    onDismiss: () -> Unit,
+) = SheetTheme {
+    AlertDialog(
+        containerColor = rememberSurfaceDarkColors().container,
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                onStop()
+            }) {
+                Text(text = stringResource(Res.string.yes), style = typo().labelSmall)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(Res.string.cancel), style = typo().labelSmall)
+            }
+        },
+        title = {
+            Text(text = stringResource(Res.string.warning), style = typo().labelSmall)
+        },
+        text = {
+            Text(text = stringResource(Res.string.sleep_timer_warning), style = typo().bodyMedium)
+        },
+    )
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // REDESIGNED SleepTimerBottomSheet
 // Quick presets (5, 10, 15, 30, 45 min, 1 hour) + End of song / End of queue + Songs / Custom input
@@ -2513,8 +2313,7 @@ fun SleepTimerBottomSheet(
     var selectedPreset by rememberSaveable { mutableIntStateOf(-1) }
     var songCount by rememberSaveable { mutableIntStateOf(3) }
     val queueData by mediaPlayerHandler.queueData.collectAsState()
-    // A radio or mix is extended without end, so there is no end of queue to wait for.
-    val queueNeverEnds = queueData?.data?.playlistId?.isEndlessQueueId() == true
+    val queueNeverEnds = queueData?.data?.neverEnds == true
     val isAlbumQueue = queueData?.data?.playlistType == PlaylistType.ALBUM
     var showCustomInput by rememberSaveable { mutableStateOf(false) }
     var customMinutes by rememberSaveable { mutableStateOf("") }
@@ -3136,9 +2935,15 @@ fun PlaylistBottomSheet(
     // Opened from outside the playlist page (a Home card, a list row): the row to show and save.
     // Null on the page itself, which has its own header and heart.
     saveAs: PlaylistEntity? = null,
+    // What "Share as image" draws; the row is shown only when the caller has it.
+    shareCard: ShareCardItem? = null,
+    // What "Download to watch" sends; null hides the row. A radio has no end to download to.
+    watchPick: WatchPick? = saveAs?.takeIf { !it.id.isEndlessQueueId() }?.toWatchChoice()?.pick,
+    speedDialPin: SpeedDialPin? = saveAs?.toSpeedDialPin(),
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
     playlistRepository: PlaylistRepository = koinInject(),
 ) {
+    var shareImage by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     var isSavedToLocal by remember { mutableStateOf(false) }
     val modelBottomSheetState =
@@ -3254,11 +3059,9 @@ fun PlaylistBottomSheet(
                     }
                 }
                 if (onAddToQueue != null) {
-                    val addToQueueBlock = rememberAddToQueueBlock()
                     ActionButton(
                         icon = SimpIcons.QueueMusic,
-                        text = addToQueueBlock.addToQueueLabel(),
-                        enable = addToQueueBlock == null,
+                        text = rememberAddToQueueLabel(),
                     ) {
                         onAddToQueue()
                         hideModalBottomSheet()
@@ -3287,14 +3090,32 @@ fun PlaylistBottomSheet(
                         hideModalBottomSheet()
                     }
                 }
+                PinToSpeedDialAction(speedDialPin)
+                DownloadToWatchAction(watchPick)
                 val shareTitle = stringResource(Res.string.share)
                 ActionButton(icon = SimpIcons.Share, text = Res.string.share) {
-                    val url = "https://music.youtube.com/playlist?list=${playlistId.replaceFirst("VL", "")}"
+                    val url = "https://music.youtube.com/playlist?list=${playlistId.removePrefix("VL")}"
                     shareUrl(shareTitle, url)
+                }
+                if (shareCard != null) {
+                    ActionButton(icon = SimpIcons.Photo, text = Res.string.share_as_image) {
+                        shareImage = true
+                    }
                 }
                 EndOfModalBottomSheet()
             }
         }
+    }
+
+    // After the menu, so it attaches last and stays on top. Closing it closes the menu too.
+    if (shareImage && shareCard != null) {
+        ShareItemSheet(
+            item = shareCard,
+            onDismiss = {
+                shareImage = false
+                hideModalBottomSheet()
+            },
+        )
     }
 }
 
@@ -3311,9 +3132,15 @@ fun LocalPlaylistBottomSheet(
     onSync: () -> Unit,
     onUpdatePlaylist: () -> Unit,
     onDelete: () -> Unit,
+    // What "Share as image" draws. Needs no YouTube link, so it works before the playlist is synced.
+    shareCard: ShareCardItem? = null,
+    // What "Download to watch" sends; null hides the row.
+    watchPick: WatchPick? = null,
+    speedDialPin: SpeedDialPin? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var showEditTitle by remember { mutableStateOf(false) }
+    var shareImage by remember { mutableStateOf(false) }
     val modelBottomSheetState =
         rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val hideModalBottomSheet: () -> Unit =
@@ -3439,14 +3266,13 @@ fun LocalPlaylistBottomSheet(
                     ActionButton(icon = SimpIcons.AddPhotoAlternate, text = Res.string.edit_thumbnail) {
                         resultLauncher.launch()
                     }
-                    val addToQueueBlock = rememberAddToQueueBlock()
                     ActionButton(
                         icon = SimpIcons.QueueMusic,
-                        text = addToQueueBlock.addToQueueLabel(),
-                        enable = addToQueueBlock == null,
+                        text = rememberAddToQueueLabel(),
                     ) {
                         onAddToQueue()
                     }
+                    PinToSpeedDialAction(speedDialPin)
                     ActionButton(
                         icon =
                             if (ytPlaylistId != null) {
@@ -3474,19 +3300,36 @@ fun LocalPlaylistBottomSheet(
                         onDelete()
                         hideModalBottomSheet()
                     }
+                    DownloadToWatchAction(watchPick)
                     val shareTitle = stringResource(Res.string.share_url)
                     ActionButton(
                         icon = SimpIcons.Share,
                         text = if (ytPlaylistId != null) Res.string.share else Res.string.sync_first,
                         enable = (ytPlaylistId != null),
                     ) {
-                        val url = "https://music.youtube.com/playlist?list=${ytPlaylistId?.replaceFirst("VL", "")}"
+                        val url = "https://music.youtube.com/playlist?list=${ytPlaylistId?.removePrefix("VL")}"
                         shareUrl(shareTitle, url)
+                    }
+                    if (shareCard != null) {
+                        ActionButton(icon = SimpIcons.Photo, text = Res.string.share_as_image) {
+                            shareImage = true
+                        }
                     }
                     EndOfModalBottomSheet()
                 }
             }
         }
+    }
+
+    // After the menu, so it attaches last and stays on top. Closing it closes the menu too.
+    if (shareImage && shareCard != null) {
+        ShareItemSheet(
+            item = shareCard,
+            onDismiss = {
+                shareImage = false
+                hideModalBottomSheet()
+            },
+        )
     }
 }
 

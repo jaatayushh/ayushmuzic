@@ -34,7 +34,7 @@ class DiscordRPC(
             smallText = song.artistName?.firstOrNull(),
             buttons =
                 listOf(
-                    "Listen on AyushMuzic" to "https://github.com/jaatayushh/ayushmuzic",
+                    "Listen on AyushMuzic" to "https://simpmusic.org/app/watch?v=${song.videoId}",
                     "Visit AyushMuzic" to "https://github.com/jaatayushh/ayushmuzic",
                 ),
             type = Type.LISTENING,
@@ -47,7 +47,7 @@ class DiscordRPC(
 
     companion object {
         private const val APPLICATION_ID = "1271273225120125040"
-        private const val APP_NAME: String = "AyushMuzic"
+        private const val APP_NAME: String = "SimpMusic"
         private const val APP_ICON: String =
             "https://api.simpmusic.org/storage/v1/object/public/images/logo.png"
     }
